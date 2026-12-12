@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Demo Blog Publisher</title>
+  <style>
+    body { font-family: Georgia, serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; }
+    label { display: block; margin-top: 0.75rem; font-weight: 600; }
+    input, textarea { width: 100%; padding: 0.5rem; margin-top: 0.25rem; }
+    button { margin-top: 1rem; padding: 0.6rem 1rem; }
+    .err { color: #b00020; } .ok { color: #0a7a32; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <h1>Local Demo — Blog Posting</h1>
+  <p>Free demo site for Agent 2. OTP code: <strong>{{DEMO_OTP_CODE}}</strong></p>
+
+  <section id="signup">
+    <h2>Create account</h2>
+    <label>Email <input id="email" type="email" /></label>
+    <label>Password <input id="password" type="password" /></label>
+    <label>OTP <input id="otp" type="text" placeholder="Enter OTP" /></label>
+    <button id="signup-btn" type="button">Sign up</button>
+    <p id="signup-msg"></p>
+  </section>
+
+  <section id="editor" class="hidden">
+    <h2>Write post</h2>
+    <label>Title <input id="title" type="text" /></label>
+    <label>Body (HTML allowed) <textarea id="body" rows="10"></textarea></label>
+    <button id="publish-btn" type="button">Publish</button>
+    <p id="publish-msg"></p>
+  </section>
+
+  <script>
+    const OTP = "{{DEMO_OTP_CODE}}";
+    let authed = false;
+    document.getElementById("signup-btn").onclick = () => {
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+      const otp = document.getElementById("otp").value.trim();
+      const msg = document.getElementById("signup-msg");
+      if (!email || !password) { msg.className = "err"; msg.textContent = "Email and password required"; return; }
+      if (otp !== OTP) { msg.className = "err"; msg.textContent = "Invalid OTP"; return; }
+      authed = true;
+      msg.className = "ok"; msg.textContent = "Account created";
+      document.getElementById("signup").classList.add("hidden");
+      document.getElementById("editor").classList.remove("hidden");
+    };
+    document.getElementById("publish-btn").onclick = async () => {
+      if (!authed) return;
+      const title = document.getElementById("title").value.trim();
+      const body = document.getElementById("body").value;
+      const msg = document.getElementById("publish-msg");
+      if (!title || !body) { msg.className = "err"; msg.textContent = "Title and body required"; return; }
+      const res = await fetch("/demo/agent2/publish", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind: "blog", title, body_html: body })
+      });
+      const data = await res.json();
+      if (!res.ok) { msg.className = "err"; msg.textContent = data.detail || "Publish failed"; return; }
+      msg.className = "ok";
+      msg.innerHTML = `Published: <a id="live-link" href="${data.live_url}">${data.live_url}</a>`;
+    };
+  </script>
+</body>
+</html>

@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Remote Screen — Backlink Dashboard</title>
+  <link rel="stylesheet" href="/static/css/app.css" />
+</head>
+<body>
+  <main class="main" style="padding-top:1rem">
+    <div class="topbar">
+      <h2>Remote Screen</h2>
+      <a class="btn secondary" href="/?view=agent2">Back to Agent 2</a>
+    </div>
+    <div class="remote-layout">
+      <div class="screen-frame">
+        <iframe id="novnc" title="Live browser" allow="clipboard-read; clipboard-write"></iframe>
+      </div>
+      <aside class="panel side-panel">
+        <h3 id="site-name">Site</h3>
+        <p class="muted" id="instruction">Loading…</p>
+        <div id="fields"></div>
+        <div class="actions">
+          <button class="btn" id="btn-done">Done</button>
+          <button class="btn secondary" id="btn-skip">Skip this site</button>
+          <button class="btn danger" id="btn-cancel">Cancel</button>
+        </div>
+        <p class="error" id="error"></p>
+        <p class="muted" style="margin-top:1rem;font-size:.85rem">
+          Type on the live screen if needed (CAPTCHA / login). When the published page is open,
+          click <strong>Done</strong> — Agent 2 captures that page URL from the browser automatically.
+          You do not paste the Backlink URL here.
+        </p>
+      </aside>
+    </div>
+  </main>
+  <script src="/static/js/app.js"></script>
+  <script>
+    const token = location.pathname.split("/").pop();
+    let action = null;
+
+    async function load() {
+      const data = await api(`/api/remote/${token}`);
+      action = data.action;
+      document.getElementById("site-name").textContent = action.site_name || "Site";
+      document.getElementById("instruction").textContent = action.instruction;
+      document.getElementById("novnc").src = data.novnc_url;
+
+      const fields = document.getElementById("fields");
+      fields.innerHTML = "";
+      const panel = action.panel_fields || {};
+      for (const [key, meta] of Object.entries(panel)) {
+        const wrap = document.createElement("div");
+        wrap.className = "field";
+        wrap.innerHTML = `
+          <label for="f-${key}">${meta.label || key}</label>
+          <input id="f-${key}" name="${key}" type="${meta.type || "text"}"
+            placeholder="${meta.placeholder || ""}" ${meta.required ? "required" : ""} />`;
+        fields.appendChild(wrap);
+      }
+    }
+
+    async function submit(decision) {
+      const error = document.getElementById("error");
+      error.textContent = "";
+      const values = {};
+      for (const input of document.querySelectorAll("#fields input")) {
+        values[input.name] = input.value;
+      }
+      try {
+        await api(`/api/actions/${action.id}/submit`, {
+          method: "POST",
+          body: JSON.stringify({ decision, values }),
+        });
+        // After permission, always return to Agent 2 (not Agent 1)
+        const jobId = action && action.job_id ? String(action.job_id) : "";
+        const back =
+          "/?view=agent2" + (jobId ? `&job=${encodeURIComponent(jobId)}` : "");
+        if (decision === "done") {
+          error.style.color = "var(--accent)";
+          error.textContent = "Submitted. Returning to Agent 2…";
+          setTimeout(() => { location.href = back; }, 1200);
+        } else {
+          location.href = back;
+        }
+      } catch (err) {
+        error.style.color = "var(--danger)";
+        error.textContent = err.message;
+      }
+    }
+
+    document.getElementById("btn-done").addEventListener("click", () => submit("done"));
+    document.getElementById("btn-skip").addEventListener("click", () => submit("skip"));
+    document.getElementById("btn-cancel").addEventListener("click", () => submit("cancel"));
+
+    load().catch((err) => {
+      document.getElementById("instruction").textContent = err.message;
+    });
+  </script>
+</body>
+</html>

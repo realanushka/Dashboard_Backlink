@@ -1,0 +1,1677 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Backlink Dashboard</title>
+  <link rel="stylesheet" href="/static/css/app.css" />
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">Backlink Dashboard</div>
+      <nav class="nav">
+        <button type="button" data-view="agent1" class="active">Agent 1: Site Finder</button>
+        <button type="button" data-view="agent2">Agent 2: Backlink Creator</button>
+        <button type="button" data-view="actions">
+          Action Needed
+          <span class="badge hidden" id="action-badge">0</span>
+        </button>
+        <button type="button" data-view="demo">Remote Screen demo</button>
+      </nav>
+      <div class="footer">
+        <div id="who" class="muted">No dashboard login — site account details are asked later in Agent 2</div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <section id="view-agent1" class="view">
+        <div class="topbar"><h2>Agent 1: Site Finder</h2></div>
+        <div class="panel">
+          <h3>Upload site lists</h3>
+          <p class="muted">Upload <code>.md</code>, <code>.csv</code> or <code>.xlsx</code>. Saved as <code>name_day_HH-MM.ext</code> (e.g. <code>abc_friday_11-38.csv</code>) so Agent 2 can tell runs apart. Page research uses <strong>Obscura</strong> (not Chrome). Start Obscura first — see <code>run.md</code>.</p>
+          <form id="agent1-form" style="margin-top:1rem">
+            <div class="row" style="flex-wrap:wrap; gap:0.75rem; align-items:center">
+              <input id="agent1-files" type="file" accept=".md,.csv,.xlsx,.xls" multiple required />
+              <button class="btn" type="submit" id="agent1-start">Start research</button>
+            </div>
+            <div class="row" style="margin-top:0.85rem; gap:1rem; flex-wrap:wrap; align-items:flex-end">
+              <label>From (site #)
+                <input id="a1-range-from" type="number" min="1" value="1" style="display:block;width:5rem" />
+              </label>
+              <label>To (site #)
+                <input id="a1-range-to" type="number" min="1" value="20" style="display:block;width:5rem" />
+              </label>
+              <label style="display:flex;align-items:center;gap:0.4rem;padding-bottom:0.35rem">
+                <input id="a1-all-sites" type="checkbox" />
+                <span>All sites</span>
+              </label>
+            </div>
+            <p class="muted" id="a1-range-hint" style="margin-top:0.45rem">Research only this range of extracted URLs (1-based). Tick <strong>All sites</strong> to research every URL in the file.</p>
+          </form>
+          <p class="error" id="agent1-error"></p>
+          <p class="muted" id="agent1-status"></p>
+          <p class="muted" id="agent1-extract-summary">No extract yet.</p>
+          <div id="agent1-uploaded-files" class="muted" style="margin-top:0.5rem"></div>
+        </div>
+
+        <div class="panel" id="agent1-results-anchor">
+          <div class="row" style="justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem">
+            <h3 style="margin:0">Extracted URLs <span class="muted" id="agent1-viewing-label" style="font-weight:400;font-size:0.85rem"></span></h3>
+            <a class="btn secondary" id="dl-extracted" href="#" hidden>Download .md</a>
+          </div>
+          <div style="overflow:auto; max-height:220px">
+            <table>
+              <thead><tr><th>Site</th><th>URL</th><th>Signals</th><th>Status</th></tr></thead>
+              <tbody id="extract-body"></tbody>
+            </table>
+          </div>
+          <p class="muted" id="extract-empty">Upload a file to extract URLs.</p>
+        </div>
+
+        <div class="panel">
+          <div class="row" style="justify-content:space-between; align-items:center; gap:0.75rem; flex-wrap:wrap">
+            <h3 style="margin:0">1. Blog Posting — free &amp; not Cloudflare</h3>
+            <div class="row" style="gap:0.5rem">
+              <a class="btn secondary" id="dl-blog" href="#" hidden>Download .md</a>
+              <a class="btn secondary" id="dl-blog-cf" href="#" hidden title="Free Blog sites that are Cloudflare-protected">CF protected ↓</a>
+            </div>
+          </div>
+          <div style="overflow:auto">
+            <table>
+              <thead>
+                <tr>
+                  <th>Site Name</th><th>URL</th><th>Free</th><th>Login</th><th>Automation</th>
+                </tr>
+              </thead>
+              <tbody id="blog-body"></tbody>
+            </table>
+          </div>
+          <p class="muted" id="blog-empty">No Blog Posting sites (free + not Cloudflare) yet.</p>
+          <p class="muted" id="blog-cf-hint" hidden></p>
+        </div>
+
+        <div class="panel">
+          <div class="row" style="justify-content:space-between; align-items:center; gap:0.75rem; flex-wrap:wrap">
+            <h3 style="margin:0">2. Business Listing — free &amp; not Cloudflare</h3>
+            <div class="row" style="gap:0.5rem">
+              <a class="btn secondary" id="dl-listing" href="#" hidden>Download .md</a>
+              <a class="btn secondary" id="dl-listing-cf" href="#" hidden title="Free Listing sites that are Cloudflare-protected">CF protected ↓</a>
+            </div>
+          </div>
+          <div style="overflow:auto">
+            <table>
+              <thead>
+                <tr>
+                  <th>Site Name</th><th>URL</th><th>Free</th><th>Login</th><th>Automation</th>
+                </tr>
+              </thead>
+              <tbody id="listing-body"></tbody>
+            </table>
+          </div>
+          <p class="muted" id="listing-empty">No Business Listing sites (free + not Cloudflare) yet.</p>
+          <p class="muted" id="listing-cf-hint" hidden></p>
+        </div>
+
+        <div class="panel">
+          <div class="row" style="justify-content:space-between; align-items:center; gap:0.75rem; flex-wrap:wrap">
+            <h3 style="margin:0">3. Website Creation — free &amp; not Cloudflare</h3>
+            <div class="row" style="gap:0.5rem">
+              <a class="btn secondary" id="dl-website" href="#" hidden>Download .md</a>
+              <a class="btn secondary" id="dl-website-cf" href="#" hidden title="Free Website Creation sites that are Cloudflare-protected">CF protected ↓</a>
+            </div>
+          </div>
+          <div style="overflow:auto">
+            <table>
+              <thead>
+                <tr>
+                  <th>Site Name</th><th>URL</th><th>Free</th><th>Login</th><th>Automation</th>
+                </tr>
+              </thead>
+              <tbody id="website-body"></tbody>
+            </table>
+          </div>
+          <p class="muted" id="website-empty">No Website Creation sites (free + not Cloudflare) yet.</p>
+          <p class="muted" id="website-cf-hint" hidden></p>
+        </div>
+
+        <div class="panel">
+          <h3>Download all extracted details (.md)</h3>
+          <p class="muted">Har separation ki full details (Site, URL, Criteria, Free, Login, Automation, Cloudflare).</p>
+          <div class="row" style="gap:0.5rem; flex-wrap:wrap; margin-top:0.75rem">
+            <a class="btn secondary" id="dl-all" href="#" hidden>Full report (all)</a>
+            <a class="btn secondary" id="dl-free" href="#" hidden>Free sites</a>
+            <a class="btn secondary" id="dl-notcf" href="#" hidden>Not Cloudflare</a>
+            <a class="btn secondary" id="dl-cf" href="#" hidden>Cloudflare report</a>
+          </div>
+        </div>
+
+        <div class="panel" id="agent1-history-panel">
+          <h3>History</h3>
+          <p class="muted">Completed and running extracts. <strong>View results</strong> loads tables above; <strong>Remove queue</strong> cancels a queued or running job; <strong>Full details</strong> downloads the full .md report.</p>
+          <div id="agent1-history-list" class="history-list" style="margin-top:0.75rem"></div>
+          <p class="muted" id="agent1-history-empty">No history yet — upload a file and start research.</p>
+        </div>
+      </section>
+
+      <section id="view-agent2" class="view" hidden>
+        <div class="topbar"><h2>Agent 2: Backlink Creator</h2></div>
+
+        <div class="panel">
+          <h3>1. Choose Agent 1 results</h3>
+          <p class="muted">Pick a completed Agent 1 job. Then choose <strong>criteria</strong> (Blog / Listing / Website) and a <strong>site range</strong> (e.g. 1–7, next batch 8–27). Tables show only that batch of free + not-Cloudflare sites.</p>
+          <div class="row" style="margin-top:0.75rem; gap:0.75rem; flex-wrap:wrap; align-items:center">
+            <select id="a2-source" style="min-width:280px"></select>
+            <button type="button" class="btn secondary" id="a2-refresh-sources">Refresh</button>
+            <span id="a2-download-box" class="row" style="gap:0.4rem; flex-wrap:wrap"></span>
+          </div>
+          <p class="muted" id="a2-source-meta">No Agent 1 job selected.</p>
+
+          <div class="row" style="margin-top:1rem; gap:1rem; flex-wrap:wrap; align-items:flex-end">
+            <label>Criteria
+              <select id="a2-criteria" style="display:block;min-width:200px">
+                <option value="blog" selected>Blog Posting</option>
+                <option value="listing">Business Listing</option>
+                <option value="website">Website Creation</option>
+                <option value="all">Blog + Listing</option>
+              </select>
+            </label>
+            <label>From (site #)
+              <input id="a2-range-from" type="number" min="1" value="1" style="display:block;width:5rem" />
+            </label>
+            <label>To (site #)
+              <input id="a2-range-to" type="number" min="1" value="7" style="display:block;width:5rem" />
+            </label>
+            <label style="display:flex;align-items:center;gap:0.4rem;padding-bottom:0.35rem">
+              <input id="a2-all-sites" type="checkbox" />
+              <span>All sites</span>
+            </label>
+            <button type="button" class="btn secondary" id="a2-apply-range">Apply range</button>
+          </div>
+          <p class="muted" id="a2-range-meta" style="margin-top:0.5rem">Set criteria + range after selecting a job. Or tick <strong>All sites</strong> to skip From/To and use every site for that criteria.</p>
+
+          <div class="row" style="gap:1.5rem; align-items:flex-start; flex-wrap:wrap; margin-top:1rem">
+            <div style="flex:1; min-width:260px; overflow:auto">
+              <h4>Blog Posting <span class="muted" id="a2-blog-count"></span></h4>
+              <table><thead><tr><th>#</th><th>Site</th><th>URL</th><th>Free</th><th>Auto</th></tr></thead><tbody id="a2-blog-src"></tbody></table>
+            </div>
+            <div style="flex:1; min-width:260px; overflow:auto">
+              <h4>Business Listing <span class="muted" id="a2-listing-count"></span></h4>
+              <table><thead><tr><th>#</th><th>Site</th><th>URL</th><th>Free</th><th>Auto</th></tr></thead><tbody id="a2-listing-src"></tbody></table>
+            </div>
+            <div style="flex:1; min-width:260px; overflow:auto" id="a2-website-wrap">
+              <h4>Website Creation <span class="muted" id="a2-website-count"></span></h4>
+              <table><thead><tr><th>#</th><th>Site</th><th>URL</th><th>Free</th><th>Auto</th></tr></thead><tbody id="a2-website-src"></tbody></table>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3>2. Account &amp; content details</h3>
+          <p class="muted">
+            The same <strong>Email</strong> and <strong>Email password</strong> are used for Blog and Business Listing signups.
+            The password is encrypted at rest and never shown in reports.
+          </p>
+          <form id="a2-form" style="margin-top:0.75rem">
+            <div class="row" style="flex-wrap:wrap; gap:0.75rem">
+              <label>Full name <input id="a2-full-name" required placeholder="As on account signup" style="display:block;min-width:200px" autocomplete="name" /></label>
+              <label>Email <input id="a2-email" type="email" required style="display:block;min-width:220px" autocomplete="username" /></label>
+              <label>Email password <input id="a2-password" type="password" required minlength="8" style="display:block;min-width:180px" autocomplete="current-password" /></label>
+            </div>
+            <div class="row" style="flex-wrap:wrap; gap:0.75rem; margin-top:0.75rem">
+              <label>Product / service <input id="a2-product" required style="display:block;min-width:200px" /></label>
+              <label>Backlink URL <input id="a2-target" type="url" required placeholder="https://your-backlink.com" style="display:block;min-width:260px" /></label>
+              <label>Anchor text <span class="muted">(optional for now)</span>
+                <input id="a2-anchor" placeholder="e.g. Best CRM tools" style="display:block;min-width:160px" />
+              </label>
+              <label>Keywords <input id="a2-keywords" style="display:block;min-width:160px" /></label>
+            </div>
+            <p class="muted" style="margin-top:0.45rem">
+              <strong>Backlink URL</strong> (required) goes inside each blog/listing on the third-party site.
+              Dashboard results show the <em>published page on that site</em> — not this Backlink URL.
+              <strong>Anchor text</strong> is the clickable link text (optional; product name if empty).
+            </p>
+            <h4 style="margin-top:1rem">Business listing details</h4>
+            <p class="muted">
+              These are the fields listing directories usually ask for. Fill what you can now;
+              you can still edit them in the Confirm panel during a run. Listing login uses the same Email and Email password above.
+            </p>
+            <div class="row" style="flex-wrap:wrap; gap:0.75rem">
+              <label>Business name <input id="a2-biz-name" style="display:block;min-width:180px" /></label>
+              <label>Phone <input id="a2-biz-phone" style="display:block;min-width:140px" /></label>
+              <label>Category <input id="a2-biz-category" placeholder="e.g. Software" style="display:block;min-width:160px" /></label>
+              <label>Website <input id="a2-biz-website" type="url" placeholder="https://" style="display:block;min-width:220px" /></label>
+            </div>
+            <div class="row" style="flex-wrap:wrap; gap:0.75rem; margin-top:0.75rem">
+              <label>Street address <input id="a2-biz-address" style="display:block;min-width:220px" /></label>
+              <label>Area / locality <input id="a2-biz-area" style="display:block;min-width:140px" /></label>
+              <label>City <input id="a2-biz-city" style="display:block;min-width:120px" /></label>
+              <label>State <input id="a2-biz-state" style="display:block;min-width:120px" /></label>
+              <label>Country <input id="a2-biz-country" style="display:block;min-width:120px" /></label>
+              <label>PIN / ZIP <input id="a2-biz-pin" style="display:block;min-width:100px" /></label>
+            </div>
+            <div class="row" style="flex-wrap:wrap; gap:0.75rem; margin-top:0.75rem">
+              <label style="flex:1; min-width:260px">Short description
+                <textarea id="a2-biz-desc" rows="2" style="display:block;width:100%;min-width:260px" placeholder="2–3 lines about the business"></textarea>
+              </label>
+              <label>Business hours <input id="a2-biz-hours" placeholder="Mon–Fri 9–6" style="display:block;min-width:160px" /></label>
+            </div>
+            <div class="row" style="margin-top:1rem; gap:0.75rem; flex-wrap:wrap; align-items:center">
+              <label><input id="a2-demos" type="checkbox" /> Include local demo Blog + Listing (OTP on Remote Screen)</label>
+              <button class="btn" type="submit" id="a2-start">Start Agent 2</button>
+            </div>
+            <p class="muted" style="margin-top:0.5rem">
+              Uses the criteria and From/To range from section 1.
+              <strong>Demo checkbox:</strong> check only for practice / OTP Remote Screen testing; leave unchecked for real sites.
+            </p>
+            <p class="error" id="a2-error"></p>
+            <p class="muted" id="a2-status"></p>
+          </form>
+
+          <div id="a2-profiles-block" style="margin-top:1.25rem; padding-top:1rem; border-top:1px solid var(--line)">
+            <h4 style="margin:0 0 0.35rem">User Profiles</h4>
+            <p class="muted" style="margin-top:0">
+              <strong>New user:</strong> fill the form above and click <strong>Start Agent 2</strong> (profile is saved automatically).
+              <strong>Existing user:</strong> tick <strong>Use this account</strong> on a profile box below, then click <strong>Start Agent 2</strong> under the list.
+            </p>
+            <div class="row" style="flex-wrap:wrap; gap:0.75rem; align-items:flex-end; margin-top:0.65rem">
+              <label>Profile name
+                <input id="a2-profile-label" placeholder="e.g. Anushka — Acme" style="display:block;min-width:220px" />
+              </label>
+              <button type="button" class="btn secondary" id="a2-profile-save">Save current as profile</button>
+              <button type="button" class="btn secondary" id="a2-profile-clear" hidden>Cancel edit</button>
+            </div>
+            <p class="muted" id="a2-profile-msg" style="margin-top:0.45rem"></p>
+            <div id="a2-profiles-list" class="history-list" style="margin-top:0.75rem"></div>
+            <p class="muted" id="a2-profiles-empty">No saved profiles yet.</p>
+            <div class="row" style="margin-top:0.85rem; gap:0.75rem; flex-wrap:wrap; align-items:center">
+              <button type="button" class="btn" id="a2-start-selected" disabled>Start Agent 2</button>
+              <span class="muted" id="a2-selected-hint">Select a profile with “Use this account” first.</span>
+            </div>
+            <p class="error" id="a2-profile-start-error" style="margin-top:0.45rem"></p>
+          </div>
+        </div>
+
+        <div class="panel" id="a2-business-panel" hidden>
+          <h3>Confirm business details</h3>
+          <p class="muted" id="a2-business-help">
+            Agent 2 is waiting for your OK before Business Listing steps.
+            Review the details below, then click <strong>Confirm &amp; continue</strong>.
+            (Blog-only runs should not stop here — if they do, cancel and start again after refresh.)
+          </p>
+          <pre id="a2-business-json" style="white-space:pre-wrap"></pre>
+          <button type="button" class="btn" id="a2-confirm-business">Confirm &amp; continue</button>
+        </div>
+
+        <div class="panel" id="a2-drafts-panel" hidden>
+          <h3>Approve blog drafts</h3>
+          <div id="a2-drafts"></div>
+          <div class="row" style="gap:0.5rem; margin-top:0.75rem">
+            <button type="button" class="btn" id="a2-approve-drafts">Approve all drafts</button>
+            <button type="button" class="btn secondary" id="a2-reject-drafts">Reject</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="row" style="justify-content:space-between; align-items:center">
+            <h3 style="margin:0">Report</h3>
+            <a class="btn secondary" id="a2-dl-report" href="#" hidden>Download .md</a>
+          </div>
+          <div id="a2-created-links-panel" hidden style="margin-top:0.85rem">
+            <h4 style="margin:0 0 0.35rem">Created backlinks</h4>
+            <p class="muted" style="margin-top:0">
+              These are links to the blog/listing pages published on each site (not your Backlink URL).
+            </p>
+            <ol id="a2-created-links" style="margin:0.5rem 0 0; padding-left:1.25rem"></ol>
+            <p class="muted" id="a2-created-links-empty" hidden>No verified live backlinks in this run yet.</p>
+          </div>
+          <div class="row" style="gap:1.5rem; align-items:flex-start; flex-wrap:wrap; margin-top:0.75rem">
+            <div style="flex:1; min-width:280px; overflow:auto">
+              <h4>Blog Posting</h4>
+              <table>
+                <thead><tr><th>Site</th><th>Account</th><th>Backlink</th><th>Live URL</th><th>Rel</th><th>Error</th></tr></thead>
+                <tbody id="a2-blog-out"></tbody>
+              </table>
+            </div>
+            <div style="flex:1; min-width:280px; overflow:auto">
+              <h4>Business Listing</h4>
+              <table>
+                <thead><tr><th>Site</th><th>Account</th><th>Backlink</th><th>Live URL</th><th>Rel</th><th>Error</th></tr></thead>
+                <tbody id="a2-listing-out"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3>Agent 2 jobs</h3>
+          <table>
+            <thead><tr><th>Title</th><th>Status</th><th>Message</th><th></th></tr></thead>
+            <tbody id="agent2-jobs-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="view-actions" class="view" hidden>
+        <div class="topbar"><h2>Action Needed</h2></div>
+        <div class="panel">
+          <table>
+            <thead>
+              <tr><th>Site</th><th>Reason</th><th>Instruction</th><th></th></tr>
+            </thead>
+            <tbody id="actions-body"></tbody>
+          </table>
+          <p class="muted" id="actions-empty">No sites waiting.</p>
+        </div>
+      </section>
+
+      <section id="view-demo" class="view" hidden>
+        <div class="topbar">
+          <h2>Remote Screen demo</h2>
+          <button class="btn" id="start-demo">Start fake OTP job</button>
+        </div>
+        <div class="panel">
+          <p class="muted">
+            Starts a background job that opens a fake OTP page in the live browser.
+            When it needs you, an alert appears — open the Remote Screen, enter the code, click Done.
+          </p>
+        </div>
+        <div class="panel">
+          <h3>Jobs</h3>
+          <table>
+            <thead>
+              <tr><th>Title</th><th>Status</th><th>Message</th><th></th></tr>
+            </thead>
+            <tbody id="jobs-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="alert-toast" id="toast">
+    <strong>Action needed</strong>
+    <div id="toast-body"></div>
+    <div class="row" style="margin-top:.8rem">
+      <button class="btn" id="toast-open">Open Remote Screen</button>
+      <button class="btn secondary" id="toast-dismiss">Dismiss</button>
+    </div>
+  </div>
+
+  <script src="/static/js/app.js"></script>
+  <script>
+    let knownActions = new Set();
+    let toastAction = null;
+    let activeAgent1JobId = null;
+    let activeAgent2JobId = null;
+    let agent2DetailCache = { id: null, updated: null };
+
+    const views = {
+      agent1: document.getElementById("view-agent1"),
+      agent2: document.getElementById("view-agent2"),
+      actions: document.getElementById("view-actions"),
+      demo: document.getElementById("view-demo"),
+    };
+
+    function showView(name) {
+      const key = views[name] ? name : "agent1";
+      document.querySelectorAll(".nav button").forEach((b) => {
+        b.classList.toggle("active", b.dataset.view === key);
+      });
+      Object.entries(views).forEach(([k, el]) => {
+        if (el) el.hidden = k !== key;
+      });
+    }
+
+    document.querySelectorAll(".nav button").forEach((btn) => {
+      btn.addEventListener("click", () => showView(btn.dataset.view));
+    });
+
+    // Deep-link from Remote Screen / Action Needed → Agent 2
+    const bootParams = new URLSearchParams(location.search);
+    const bootView = bootParams.get("view");
+    const bootJob = bootParams.get("job");
+    if (bootView === "agent2" || bootView === "actions" || bootView === "demo" || bootView === "agent1") {
+      showView(bootView);
+    }
+    if (bootJob) {
+      activeAgent2JobId = bootJob;
+    }
+
+    function syncA1RangeInputs() {
+      const all = !!document.getElementById("a1-all-sites")?.checked;
+      const fromEl = document.getElementById("a1-range-from");
+      const toEl = document.getElementById("a1-range-to");
+      if (fromEl) fromEl.disabled = all;
+      if (toEl) toEl.disabled = all;
+      const hint = document.getElementById("a1-range-hint");
+      if (hint) {
+        hint.textContent = all
+          ? "All sites — every extracted URL will be researched (can take a long time on big files)."
+          : "Research only this range of extracted URLs (1-based). Tick All sites to research every URL in the file.";
+      }
+    }
+    document.getElementById("a1-all-sites")?.addEventListener("change", syncA1RangeInputs);
+    syncA1RangeInputs();
+
+    document.getElementById("agent1-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const err = document.getElementById("agent1-error");
+      const status = document.getElementById("agent1-status");
+      const btn = document.getElementById("agent1-start");
+      err.textContent = "";
+      const input = document.getElementById("agent1-files");
+      if (!input.files.length) {
+        err.textContent = "Choose at least one file";
+        return;
+      }
+      const allSites = !!document.getElementById("a1-all-sites")?.checked;
+      const rangeFrom = Math.max(1, Number(document.getElementById("a1-range-from").value || 1));
+      const rangeTo = Math.max(rangeFrom, Number(document.getElementById("a1-range-to").value || 20));
+      const fd = new FormData();
+      for (const f of input.files) fd.append("files", f);
+      fd.append("all_sites", allSites ? "true" : "false");
+      fd.append("range_from", String(rangeFrom));
+      fd.append("range_to", String(rangeTo));
+      btn.disabled = true;
+      status.textContent = allSites
+        ? "Uploading — will research all extracted URLs…"
+        : `Uploading — will research sites #${rangeFrom}–${rangeTo}…`;
+      try {
+        const res = await fetch("/api/agent1/upload", { method: "POST", body: fd, credentials: "same-origin" });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || res.statusText);
+        activeAgent1JobId = data.id;
+        agent1DetailCache = { id: null, status: null, updated: null };
+        historySnapshot = "";
+        status.textContent = `Job ${data.id} started (${data.status})`;
+        await loadAgent1Job(data.id, { force: true, scroll: true });
+        await refresh();
+      } catch (ex) {
+        err.textContent = ex.message || "Upload failed";
+        status.textContent = "";
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    function a2Criteria() {
+      return document.getElementById("a2-criteria").value || "blog";
+    }
+    function a2AllSites() {
+      return !!document.getElementById("a2-all-sites")?.checked;
+    }
+    function a2RangeFrom() {
+      return Math.max(1, Number(document.getElementById("a2-range-from").value || 1));
+    }
+    function a2RangeTo() {
+      return Math.max(a2RangeFrom(), Number(document.getElementById("a2-range-to").value || 7));
+    }
+    function syncA2RangeInputs() {
+      const all = a2AllSites();
+      const fromEl = document.getElementById("a2-range-from");
+      const toEl = document.getElementById("a2-range-to");
+      fromEl.disabled = all;
+      toEl.disabled = all;
+    }
+
+    async function loadA2DownloadBox(jobId) {
+      const box = document.getElementById("a2-download-box");
+      if (!box) return;
+      box.innerHTML = "";
+      if (!jobId) return;
+      try {
+        const data = await api(`/api/agent2/source-jobs/${jobId}/uploads`);
+        const files = (data.files || []).filter((f) => f.exists);
+        if (!files.length) {
+          box.innerHTML = `<span class="muted">No upload file to download</span>`;
+          return;
+        }
+        for (const f of files) {
+          const a = document.createElement("a");
+          a.className = "btn secondary";
+          a.href = `/api/agent2/source-jobs/${jobId}/uploads/${encodeURIComponent(f.name)}`;
+          a.setAttribute("download", f.name);
+          a.textContent = `Download ${f.name}`;
+          box.appendChild(a);
+        }
+      } catch (e) {
+        box.innerHTML = `<span class="muted">Download unavailable</span>`;
+      }
+    }
+
+    async function loadAgent2Sources() {
+      const sel = document.getElementById("a2-source");
+      const sources = await api("/api/agent2/source-jobs");
+      const prev = sel.value;
+      sel.innerHTML = "";
+      if (!sources.length) {
+        sel.innerHTML = `<option value="">No completed Agent 1 jobs</option>`;
+        document.getElementById("a2-source-meta").textContent = "Run Agent 1 first.";
+        document.getElementById("a2-range-meta").textContent = "";
+        return;
+      }
+      for (const s of sources) {
+        const opt = document.createElement("option");
+        opt.value = s.id;
+        const when = formatWhen(s.finished_at || s.created_at);
+        const name = s.site_name || (s.filenames || []).join(", ") || s.title || "Agent 1 job";
+        opt.textContent = `${name} · ${when} — B${s.blog}/L${s.listing}/W${s.website || 0} (free+not-CF)`;
+        sel.appendChild(opt);
+      }
+      if (prev && [...sel.options].some((o) => o.value === prev)) sel.value = prev;
+      await loadAgent2SourceSites();
+    }
+
+    async function loadAgent2SourceSites() {
+      const id = document.getElementById("a2-source").value;
+      if (!id) return;
+      syncA2RangeInputs();
+      await loadA2DownloadBox(id);
+      const criteriaSel = a2Criteria();
+      const allSites = a2AllSites();
+      const from = a2RangeFrom();
+      const to = a2RangeTo();
+      const qs = new URLSearchParams({
+        criteria: criteriaSel,
+        range_from: String(from),
+        range_to: String(to),
+        all_sites: allSites ? "true" : "false",
+      });
+      const data = await api(`/api/agent2/source-jobs/${id}/sites?${qs}`);
+      const total = data.total || 0;
+      const criteria = data.criteria || criteriaSel;
+      document.getElementById("a2-source-meta").textContent =
+        `Agent 1 job ready — total free+not-CF for this criteria: ${total}`;
+      document.getElementById("a2-range-meta").textContent = !total
+        ? "No sites match this criteria (need free Yes/Unclear + not Cloudflare)."
+        : allSites
+          ? `All sites selected — showing #${data.range_from}–${data.range_to} of ${total} (full list for this criteria).`
+          : `Showing sites #${data.range_from}–${data.range_to} of ${total} (batch ${data.batch_count}). Next batch example: ${data.range_to + 1}–${Math.min(total, data.range_to + 20)}.`;
+
+      // API returns only the selected criteria rows (no dual-type leak into other columns).
+      const blogRows = data.blog || [];
+      const listingRows = data.listing || [];
+      const websiteRows = data.website || [];
+
+      document.getElementById("a2-blog-count").textContent = blogRows.length ? `(${blogRows.length})` : "";
+      document.getElementById("a2-listing-count").textContent = listingRows.length ? `(${listingRows.length})` : "";
+      document.getElementById("a2-website-count").textContent = websiteRows.length ? `(${websiteRows.length})` : "";
+
+      const blogPanel = document.getElementById("a2-blog-src").closest("div");
+      const listingPanel = document.getElementById("a2-listing-src").closest("div");
+      const websitePanel = document.getElementById("a2-website-wrap");
+      if (blogPanel) blogPanel.hidden = !(criteria === "blog" || criteria === "all");
+      if (listingPanel) listingPanel.hidden = !(criteria === "listing" || criteria === "all");
+      if (websitePanel) websitePanel.hidden = criteria !== "website";
+
+      const cols = [
+        (r) => r.index || "",
+        (r) => r.site_name || "",
+        (r) => r.url || "",
+        (r) => r.free_backlink || "",
+        (r) => (r.manual ? "Manual" : r.automation_allowed || ""),
+      ];
+      fillRows("a2-blog-src", blogRows, cols);
+      fillRows("a2-listing-src", listingRows, cols);
+      fillRows("a2-website-src", websiteRows, cols);
+    }
+
+    document.getElementById("a2-refresh-sources").addEventListener("click", () => {
+      loadAgent2Sources().catch((e) => { document.getElementById("a2-error").textContent = e.message; });
+    });
+    document.getElementById("a2-source").addEventListener("change", () => {
+      loadAgent2SourceSites().catch(console.error);
+    });
+    document.getElementById("a2-criteria").addEventListener("change", () => {
+      loadAgent2SourceSites().catch(console.error);
+    });
+    document.getElementById("a2-apply-range").addEventListener("click", () => {
+      loadAgent2SourceSites().catch(console.error);
+    });
+    document.getElementById("a2-all-sites").addEventListener("change", () => {
+      syncA2RangeInputs();
+      loadAgent2SourceSites().catch(console.error);
+    });
+
+    async function startAgent2FromForm({ statusEl, errEl, btnEl } = {}) {
+      const err = errEl || document.getElementById("a2-error");
+      const status = statusEl || document.getElementById("a2-status");
+      const btn = btnEl || document.getElementById("a2-start");
+      if (err) err.textContent = "";
+      const agent1Id = document.getElementById("a2-source").value;
+      if (!agent1Id) {
+        if (err) err.textContent = "Select a completed Agent 1 job in section 1";
+        throw new Error("Select a completed Agent 1 job in section 1");
+      }
+      const payload = collectA2FormPayload();
+      if (!payload.email || !payload.password || payload.password.length < 8) {
+        if (err) err.textContent = "Email and email password (min 8 chars) are required";
+        throw new Error("Email and email password are required");
+      }
+      if (!payload.product_name || !payload.target_url) {
+        if (err) err.textContent = "Product / service and Backlink URL are required";
+        throw new Error("Product and Backlink URL are required");
+      }
+      if (btn) btn.disabled = true;
+      if (status) status.textContent = "Starting Agent 2…";
+      try {
+        const data = await api("/api/agent2/start", {
+          method: "POST",
+          body: JSON.stringify({
+            agent1_job_id: agent1Id,
+            ...payload,
+            criteria: a2Criteria(),
+            range_from: a2RangeFrom(),
+            range_to: a2RangeTo(),
+            all_sites: a2AllSites(),
+            site_limit: Math.max(1, a2RangeTo() - a2RangeFrom() + 1),
+            include_demo_sites: document.getElementById("a2-demos").checked,
+          }),
+        });
+        activeAgent2JobId = data.id;
+        if (status) status.textContent = `Job ${data.id} started`;
+        document.getElementById("a2-password").value = "";
+        await loadUserProfiles();
+        await loadAgent2Job(data.id);
+        await refresh();
+        return data;
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    document.getElementById("a2-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await startAgent2FromForm();
+      } catch (ex) {
+        const err = document.getElementById("a2-error");
+        const status = document.getElementById("a2-status");
+        if (err && !err.textContent) err.textContent = ex.message || "Start failed";
+        if (status) status.textContent = "";
+      }
+    });
+
+    let editingProfileId = null;
+    let viewingProfileId = null;
+    let selectedProfileId = null;
+
+    function collectA2FormPayload() {
+      return {
+        full_name: document.getElementById("a2-full-name").value.trim(),
+        email: document.getElementById("a2-email").value.trim(),
+        password: document.getElementById("a2-password").value,
+        product_name: document.getElementById("a2-product").value.trim(),
+        target_url: document.getElementById("a2-target").value.trim(),
+        anchor: document.getElementById("a2-anchor").value.trim(),
+        keywords: document.getElementById("a2-keywords").value.trim(),
+        business_name: document.getElementById("a2-biz-name").value.trim(),
+        phone: document.getElementById("a2-biz-phone").value.trim(),
+        category: document.getElementById("a2-biz-category").value.trim(),
+        website: document.getElementById("a2-biz-website").value.trim(),
+        address: document.getElementById("a2-biz-address").value.trim(),
+        area: document.getElementById("a2-biz-area").value.trim(),
+        city: document.getElementById("a2-biz-city").value.trim(),
+        state: document.getElementById("a2-biz-state").value.trim(),
+        country: document.getElementById("a2-biz-country").value.trim(),
+        pin: document.getElementById("a2-biz-pin").value.trim(),
+        description: document.getElementById("a2-biz-desc").value.trim(),
+        hours: document.getElementById("a2-biz-hours").value.trim(),
+      };
+    }
+
+    function fillA2FormFromProfile(p) {
+      document.getElementById("a2-full-name").value = p.full_name || "";
+      document.getElementById("a2-email").value = p.email || "";
+      document.getElementById("a2-password").value = p.password || "";
+      document.getElementById("a2-product").value = p.product_name || "";
+      document.getElementById("a2-target").value = p.target_url || "";
+      document.getElementById("a2-anchor").value = p.anchor || "";
+      document.getElementById("a2-keywords").value = p.keywords || "";
+      document.getElementById("a2-biz-name").value = p.business_name || "";
+      document.getElementById("a2-biz-phone").value = p.phone || "";
+      document.getElementById("a2-biz-category").value = p.category || "";
+      document.getElementById("a2-biz-website").value = p.website || "";
+      document.getElementById("a2-biz-address").value = p.address || "";
+      document.getElementById("a2-biz-area").value = p.area || "";
+      document.getElementById("a2-biz-city").value = p.city || "";
+      document.getElementById("a2-biz-state").value = p.state || "";
+      document.getElementById("a2-biz-country").value = p.country || "";
+      document.getElementById("a2-biz-pin").value = p.pin || "";
+      document.getElementById("a2-biz-desc").value = p.description || "";
+      document.getElementById("a2-biz-hours").value = p.hours || "";
+      document.getElementById("a2-profile-label").value = p.label || p.full_name || "";
+    }
+
+    function setProfileEditMode(id) {
+      editingProfileId = id || null;
+      const clearBtn = document.getElementById("a2-profile-clear");
+      const saveBtn = document.getElementById("a2-profile-save");
+      if (clearBtn) clearBtn.hidden = !editingProfileId;
+      if (saveBtn) saveBtn.textContent = editingProfileId ? "Update profile" : "Save current as profile";
+    }
+
+    function profileDetailRows(p) {
+      const rows = [
+        ["Profile name", p.label],
+        ["Full name", p.full_name],
+        ["Email", p.email],
+        ["Email password", p.has_password ? "Saved (hidden)" : "Not saved"],
+        ["Product / service", p.product_name],
+        ["Backlink URL", p.target_url],
+        ["Anchor text", p.anchor || "(empty — product name used)"],
+        ["Keywords", p.keywords],
+        ["Business name", p.business_name],
+        ["Phone", p.phone],
+        ["Category", p.category],
+        ["Website", p.website],
+        ["Street address", p.address],
+        ["Area / locality", p.area],
+        ["City", p.city],
+        ["State", p.state],
+        ["Country", p.country],
+        ["PIN / ZIP", p.pin],
+        ["Business hours", p.hours],
+        ["Updated", formatWhen(p.updated_at || p.created_at)],
+      ];
+      let html = rows
+        .map(
+          ([label, value]) =>
+            `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value || "—")}</dd></div>`
+        )
+        .join("");
+      html += `<div class="profile-detail-block"><dt>Short description</dt><dd>${escapeHtml(p.description || "—")}</dd></div>`;
+      return html;
+    }
+
+    function syncSelectedProfileUi() {
+      const startBtn = document.getElementById("a2-start-selected");
+      const hint = document.getElementById("a2-selected-hint");
+      const has = !!selectedProfileId;
+      if (startBtn) startBtn.disabled = !has;
+      if (hint) {
+        hint.textContent = has
+          ? "Selected profile will be used for Start Agent 2."
+          : "Select a profile with “Use this account” first.";
+      }
+      for (const el of document.querySelectorAll("#a2-profiles-list .history-item")) {
+        el.classList.toggle("profile-selected", el.dataset.profile === selectedProfileId);
+      }
+    }
+
+    async function loadUserProfiles() {
+      const list = document.getElementById("a2-profiles-list");
+      const empty = document.getElementById("a2-profiles-empty");
+      if (!list || !empty) return;
+      let rows = await api("/api/agent2/user-profiles");
+      // First visit / empty list: import accounts from earlier Agent 2 runs
+      if (!rows.length) {
+        try {
+          const imported = await api("/api/agent2/user-profiles/import-from-jobs", {
+            method: "POST",
+            body: "{}",
+          });
+          rows = imported.profiles || [];
+          if (rows.length) {
+            const msg = document.getElementById("a2-profile-msg");
+            if (msg) msg.textContent = `Loaded ${rows.length} account(s) from earlier Agent 2 runs.`;
+          }
+        } catch (_) {
+          /* ignore */
+        }
+      }
+      list.innerHTML = "";
+      empty.style.display = rows.length ? "none" : "block";
+      if (selectedProfileId && !rows.some((p) => p.id === selectedProfileId)) {
+        selectedProfileId = null;
+      }
+      for (const p of rows) {
+        const open = viewingProfileId === p.id;
+        const selected = selectedProfileId === p.id;
+        const item = document.createElement("div");
+        item.className =
+          "history-item" +
+          (editingProfileId === p.id || open || selected ? " active" : "") +
+          (selected ? " profile-selected" : "");
+        item.dataset.profile = p.id;
+        const bits = [
+          p.full_name || "",
+          p.email || "",
+          p.product_name || "",
+          p.city || "",
+          p.country || "",
+        ].filter(Boolean);
+        item.innerHTML = `
+          <div class="history-item-main">
+            <div class="history-item-files"><strong>${escapeHtml(p.label || p.full_name || "Profile")}</strong></div>
+            <div class="muted history-item-meta">${escapeHtml(bits.join(" · ") || "—")}</div>
+            <div class="history-item-stats muted">${p.has_password ? "Password saved" : "No password saved — enter password in the form"} · ${formatWhen(p.updated_at || p.created_at)}</div>
+            <label class="profile-use">
+              <input type="radio" name="a2-use-profile" data-profile-action="use" data-id="${escapeHtml(p.id)}" ${selected ? "checked" : ""} />
+              Use this account
+            </label>
+          </div>
+          <div class="history-item-actions">
+            <button type="button" class="btn secondary" data-profile-action="view" data-id="${escapeHtml(p.id)}">${open ? "Hide details" : "View details"}</button>
+            <button type="button" class="btn secondary" data-profile-action="edit" data-id="${escapeHtml(p.id)}">Edit</button>
+            <button type="button" class="btn danger" data-profile-action="delete" data-id="${escapeHtml(p.id)}">Delete</button>
+          </div>
+          ${open ? `<dl class="profile-details">${profileDetailRows(p)}</dl>` : ""}`;
+        list.appendChild(item);
+      }
+      syncSelectedProfileUi();
+    }
+
+    async function saveCurrentProfile() {
+      const msg = document.getElementById("a2-profile-msg");
+      msg.textContent = "";
+      const payload = collectA2FormPayload();
+      const label =
+        document.getElementById("a2-profile-label").value.trim() ||
+        payload.full_name ||
+        payload.email ||
+        "Profile";
+      if (!payload.email) {
+        msg.textContent = "Email required to save a profile.";
+        return;
+      }
+      try {
+        const body = { ...payload, label, id: editingProfileId || null };
+        const saved = editingProfileId
+          ? await api(`/api/agent2/user-profiles/${editingProfileId}`, {
+              method: "PUT",
+              body: JSON.stringify(body),
+            })
+          : await api("/api/agent2/user-profiles", {
+              method: "POST",
+              body: JSON.stringify(body),
+            });
+        setProfileEditMode(null);
+        document.getElementById("a2-profile-label").value = "";
+        msg.textContent = `Saved “${saved.label || label}”.`;
+        await loadUserProfiles();
+      } catch (ex) {
+        msg.textContent = ex.message || "Save failed";
+      }
+    }
+
+    document.getElementById("a2-profile-save")?.addEventListener("click", () => {
+      saveCurrentProfile().catch(console.error);
+    });
+    document.getElementById("a2-profile-clear")?.addEventListener("click", () => {
+      setProfileEditMode(null);
+      document.getElementById("a2-profile-msg").textContent = "Edit cancelled.";
+      loadUserProfiles().catch(console.error);
+    });
+    document.getElementById("a2-profiles-list")?.addEventListener("click", async (e) => {
+      const btn = e.target.closest("[data-profile-action]");
+      if (!btn) return;
+      const id = btn.getAttribute("data-id");
+      const action = btn.getAttribute("data-profile-action");
+      const msg = document.getElementById("a2-profile-msg");
+      try {
+        if (action === "use") {
+          selectedProfileId = id;
+          const p = await api(`/api/agent2/user-profiles/${id}`);
+          fillA2FormFromProfile(p);
+          msg.textContent = `Using “${p.label || p.full_name || p.email}”. Click Start Agent 2 under User Profiles.`;
+          if (!p.password) {
+            msg.textContent += " Enter the email password in the form above if needed.";
+          }
+          syncSelectedProfileUi();
+          await loadUserProfiles();
+          return;
+        }
+        if (action === "view") {
+          viewingProfileId = viewingProfileId === id ? null : id;
+          msg.textContent = viewingProfileId
+            ? "Showing full profile details below."
+            : "";
+          await loadUserProfiles();
+          return;
+        }
+        if (action === "delete") {
+          if (!confirm("Delete this user profile?")) return;
+          await api(`/api/agent2/user-profiles/${id}`, { method: "DELETE" });
+          if (editingProfileId === id) setProfileEditMode(null);
+          if (viewingProfileId === id) viewingProfileId = null;
+          if (selectedProfileId === id) selectedProfileId = null;
+          msg.textContent = "Profile deleted.";
+          await loadUserProfiles();
+          return;
+        }
+        const p = await api(`/api/agent2/user-profiles/${id}`);
+        fillA2FormFromProfile(p);
+        if (action === "edit") {
+          setProfileEditMode(id);
+          msg.textContent = `Editing “${p.label || p.full_name}” — change fields then Update profile.`;
+        }
+        await loadUserProfiles();
+        document.getElementById("a2-form")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      } catch (ex) {
+        msg.textContent = ex.message || "Profile action failed";
+      }
+    });
+
+    async function cancelAgent2Job(jobId) {
+      if (!jobId) return;
+      if (!confirm("Cancel this Agent 2 job?")) return;
+      try {
+        await api(`/api/agent2/jobs/${jobId}/cancel`, { method: "POST" });
+        if (activeAgent2JobId === jobId) {
+          document.getElementById("a2-status").textContent = "cancelled: Cancelled by user";
+        }
+        await refresh();
+      } catch (err) {
+        alert(`Could not cancel: ${err.message || err}`);
+      }
+    }
+
+    document.getElementById("a2-start-selected")?.addEventListener("click", async () => {
+      const err = document.getElementById("a2-profile-start-error");
+      const msg = document.getElementById("a2-profile-msg");
+      if (err) err.textContent = "";
+      if (!selectedProfileId) {
+        if (err) err.textContent = "Select a profile with “Use this account” first.";
+        return;
+      }
+      const btn = document.getElementById("a2-start-selected");
+      try {
+        const p = await api(`/api/agent2/user-profiles/${selectedProfileId}`);
+        fillA2FormFromProfile(p);
+        if (!document.getElementById("a2-password").value) {
+          if (err) {
+            err.textContent =
+              "This profile has no saved password. Enter the email password in the form above, then click Start Agent 2 here again.";
+          }
+          document.getElementById("a2-password")?.focus();
+          return;
+        }
+        if (msg) msg.textContent = `Starting Agent 2 with “${p.label || p.full_name || p.email}”…`;
+        await startAgent2FromForm({
+          statusEl: msg,
+          errEl: err,
+          btnEl: btn,
+        });
+        showView("agent2");
+      } catch (ex) {
+        if (err && !err.textContent) err.textContent = ex.message || "Start failed";
+      }
+    });
+
+    document.getElementById("a2-confirm-business").addEventListener("click", async () => {
+      if (!activeAgent2JobId) return;
+      try {
+        await api(`/api/agent2/jobs/${activeAgent2JobId}/confirm-business`, {
+          method: "POST",
+          body: JSON.stringify({ confirmed: true }),
+        });
+        await loadAgent2Job(activeAgent2JobId);
+      } catch (ex) {
+        document.getElementById("a2-error").textContent = ex.message;
+      }
+    });
+    document.getElementById("a2-approve-drafts").addEventListener("click", async () => {
+      if (!activeAgent2JobId) return;
+      try {
+        await api(`/api/agent2/jobs/${activeAgent2JobId}/approve-drafts`, {
+          method: "POST",
+          body: JSON.stringify({ approved: true }),
+        });
+        await loadAgent2Job(activeAgent2JobId);
+      } catch (ex) {
+        document.getElementById("a2-error").textContent = ex.message;
+      }
+    });
+    document.getElementById("a2-reject-drafts").addEventListener("click", async () => {
+      if (!activeAgent2JobId) return;
+      try {
+        await api(`/api/agent2/jobs/${activeAgent2JobId}/approve-drafts`, {
+          method: "POST",
+          body: JSON.stringify({ approved: false }),
+        });
+        await loadAgent2Job(activeAgent2JobId);
+      } catch (ex) {
+        document.getElementById("a2-error").textContent = ex.message;
+      }
+    });
+
+    function renderAgent2Job(job) {
+      if (!job || job.kind !== "backlink_creator") return;
+      document.getElementById("a2-status").textContent = `${job.status}: ${job.message || ""}`;
+      const result = job.result || {};
+      const progress = job.progress || {};
+      const sites = result.sites || [];
+      const backlinkUrl = (result.profile || {}).target_url || "";
+      const urlKey = (u) => {
+        try {
+          const x = new URL(String(u || "").trim());
+          let host = (x.hostname || "").toLowerCase();
+          if (host.startsWith("www.")) host = host.slice(4);
+          const path = (x.pathname || "/").replace(/\/+$/, "") || "/";
+          return host + path;
+        } catch {
+          return String(u || "").trim().replace(/\/+$/, "").toLowerCase();
+        }
+      };
+      const isSameAsBacklink = (live) =>
+        !!(live && backlinkUrl && urlKey(live) === urlKey(backlinkUrl));
+      const placementOf = (site, typeName) => {
+        const list = site.placements || [];
+        const hit = list.find((p) => p.type === typeName);
+        if (hit) return hit;
+        if (site.type === typeName || (site.types || []).includes(typeName)) {
+          return {
+            account_status: site.account_status,
+            backlink_status: site.backlink_status,
+            live_url: site.live_url,
+            dofollow: site.dofollow,
+            error: site.error,
+          };
+        }
+        return null;
+      };
+      const blog = sites.filter((s) => (s.types || [s.type]).includes("Blog Posting") || s.type === "Blog Posting");
+      const listing = sites.filter((s) => (s.types || [s.type]).includes("Business Listing") || s.type === "Business Listing");
+      const outColsFor = (typeName) => [
+        (r) => r.site_name || "",
+        (r) => (placementOf(r, typeName) || {}).account_status || r.account_status || "",
+        (r) => {
+          const p = placementOf(r, typeName) || {};
+          if (isSameAsBacklink(p.live_url)) return "Failed";
+          return p.backlink_status || "";
+        },
+        (r) => {
+          const live = ((placementOf(r, typeName) || {}).live_url || "").trim();
+          if (!live || isSameAsBacklink(live)) return "";
+          return `<a href="${live}" target="_blank" rel="noopener">${live}</a>`;
+        },
+        (r) => {
+          const p = placementOf(r, typeName) || {};
+          if (isSameAsBacklink(p.live_url)) return "";
+          return p.dofollow || "";
+        },
+        (r) => {
+          const p = placementOf(r, typeName) || {};
+          if (isSameAsBacklink(p.live_url)) {
+            return "Live URL must be the published page on this site, not your Backlink URL";
+          }
+          return p.error || "";
+        },
+      ];
+      fillRows("a2-blog-out", blog, outColsFor("Blog Posting"));
+      fillRows("a2-listing-out", listing, outColsFor("Business Listing"));
+
+      const createdPanel = document.getElementById("a2-created-links-panel");
+      const createdList = document.getElementById("a2-created-links");
+      const createdEmpty = document.getElementById("a2-created-links-empty");
+      const labelFor = (link) => {
+        if (link.label) return link.label;
+        if (link.type === "Blog Posting") return "Blog article";
+        if (link.type === "Business Listing") return "Listing";
+        return link.type || "Link";
+      };
+      let createdLinks = Array.isArray(result.created_links) ? result.created_links.slice() : [];
+      if (!createdLinks.length) {
+        for (const s of sites) {
+          const placements = s.placements || [];
+          if (placements.length) {
+            for (const p of placements) {
+              if (p.backlink_status === "Created" && (p.live_url || "").trim()) {
+                createdLinks.push({
+                  site_name: s.site_name,
+                  type: p.type,
+                  label: p.label || labelFor(p),
+                  live_url: p.live_url,
+                  target_url: backlinkUrl,
+                });
+              }
+            }
+          } else if (s.backlink_status === "Created" && (s.live_url || "").trim()) {
+            createdLinks.push({
+              site_name: s.site_name,
+              type: s.type,
+              label: labelFor(s),
+              live_url: s.live_url,
+              target_url: backlinkUrl,
+            });
+          }
+        }
+      }
+      // Never show Backlink URL as the published page link
+      createdLinks = createdLinks.filter((link) => {
+        const live = (link.live_url || "").trim();
+        return live && !isSameAsBacklink(live);
+      });
+      if (createdPanel && createdList && createdEmpty) {
+        const showCreated = job.status === "completed" || result.report_ready || createdLinks.length;
+        createdPanel.hidden = !showCreated;
+        createdList.innerHTML = "";
+        if (createdLinks.length) {
+          createdEmpty.hidden = true;
+          const bySite = new Map();
+          for (const link of createdLinks) {
+            const key = link.site_name || "Site";
+            if (!bySite.has(key)) bySite.set(key, []);
+            bySite.get(key).push(link);
+          }
+          for (const [siteName, links] of bySite) {
+            const li = document.createElement("li");
+            li.style.marginBottom = "0.65rem";
+            const rows = links
+              .map((link) => {
+                const live = link.live_url || "";
+                const label = labelFor(link);
+                return `<div><strong>${escapeHtml(label)} — link:</strong> ${
+                  live
+                    ? `<a href="${escapeHtml(live)}" target="_blank" rel="noopener">${escapeHtml(live)}</a>`
+                    : "—"
+                }</div>`;
+              })
+              .join("");
+            li.innerHTML = `<strong>${escapeHtml(siteName)}</strong>${rows}`;
+            createdList.appendChild(li);
+          }
+        } else if (showCreated) {
+          createdEmpty.hidden = false;
+        }
+      }
+
+      const bizPanel = document.getElementById("a2-business-panel");
+      const draftsPanel = document.getElementById("a2-drafts-panel");
+      if (progress.step === "awaiting_business_confirm" && !progress.business_confirmed) {
+        bizPanel.hidden = false;
+        document.getElementById("a2-business-json").textContent = JSON.stringify(result.business_details || {}, null, 2);
+        bizPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      } else {
+        bizPanel.hidden = true;
+      }
+      if (progress.step === "awaiting_draft_approval" && !progress.drafts_approved) {
+        draftsPanel.hidden = false;
+        draftsPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        const box = document.getElementById("a2-drafts");
+        box.innerHTML = "";
+        for (const d of result.drafts || []) {
+          const el = document.createElement("div");
+          el.style.marginBottom = "1rem";
+          el.innerHTML = `<strong>${d.site_name || ""}</strong><div class="muted">${d.title || ""}</div>${d.body_html || ""}`;
+          box.appendChild(el);
+        }
+      } else {
+        draftsPanel.hidden = true;
+      }
+
+      const dl = document.getElementById("a2-dl-report");
+      if (job.status === "completed" || result.report_ready) {
+        dl.hidden = false;
+        dl.href = `/api/agent2/jobs/${job.id}/download/report`;
+      } else {
+        dl.hidden = true;
+      }
+    }
+
+    async function loadAgent2Job(jobId) {
+      try {
+        const job = await api(`/api/jobs/${jobId}`);
+        const key = `${job.status}|${job.updated_at}|${(job.progress || {}).step}|${(job.progress || {}).checked || ""}`;
+        if (agent2DetailCache.id === jobId && agent2DetailCache.updated === key) {
+          document.getElementById("a2-status").textContent = `${job.status}: ${job.message || ""}`;
+          // Still refresh approval panels when waiting
+          if ((job.progress || {}).step === "awaiting_draft_approval" || (job.progress || {}).step === "awaiting_business_confirm") {
+            renderAgent2Job(job);
+          }
+          return;
+        }
+        agent2DetailCache = { id: jobId, updated: key };
+        renderAgent2Job(job);
+      } catch (err) {
+        document.getElementById("a2-status").textContent = `Could not load job: ${err.message || err}`;
+      }
+    }
+
+    document.getElementById("start-demo").addEventListener("click", async () => {
+      const btn = document.getElementById("start-demo");
+      btn.disabled = true;
+      try {
+        await api("/api/jobs", {
+          method: "POST",
+          body: JSON.stringify({
+            kind: "demo_otp",
+            title: "Fake OTP Remote Screen test",
+            site_name: "Demo OTP Site",
+          }),
+        });
+        await refresh();
+        document.querySelector('.nav button[data-view="demo"]').click();
+      } catch (err) {
+        alert(err.message);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById("toast-dismiss").addEventListener("click", () => {
+      document.getElementById("toast").classList.remove("show");
+    });
+    document.getElementById("toast-open").addEventListener("click", () => {
+      if (toastAction) location.href = toastAction.screen_path;
+    });
+
+    function showToast(action) {
+      toastAction = action;
+      document.getElementById("toast-body").textContent =
+        `${action.site_name}: ${action.instruction}`;
+      document.getElementById("toast").classList.add("show");
+      playAlertSound();
+      notifyBrowser("Action needed", `${action.site_name} needs ${action.reason}`);
+    }
+
+    function fillRows(tbodyId, rows, cols) {
+      const tbody = document.getElementById(tbodyId);
+      tbody.innerHTML = "";
+      for (const r of rows) {
+        const tr = document.createElement("tr");
+        tr.innerHTML = cols.map((c) => `<td>${c(r)}</td>`).join("");
+        tbody.appendChild(tr);
+      }
+    }
+
+    function sectionCols() {
+      return [
+        (r) => r.site_name || "",
+        (r) => `<a href="${r.url}" target="_blank" rel="noopener">${r.url || ""}</a>`,
+        (r) => r.free_backlink || "",
+        (r) => r.login_required || "",
+        (r) => r.automation_allowed || "",
+      ];
+    }
+
+    function formatWhen(iso) {
+      if (!iso) return "—";
+      try {
+        const d = new Date(iso);
+        return d.toLocaleString(undefined, {
+          year: "numeric",
+          month: "short",
+          day: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+      } catch {
+        return iso;
+      }
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    let historySnapshot = "";
+    function renderAgent1History(rows) {
+      const list = document.getElementById("agent1-history-list");
+      const empty = document.getElementById("agent1-history-empty");
+      if (!list || !empty) return;
+      const snap = "v2-remove|" + JSON.stringify(rows || []);
+      if (snap === historySnapshot && list.childElementCount) {
+        // If a queued/running row is missing Remove, force re-render (stale DOM)
+        const needsRemove = (rows || []).some(
+          (h) =>
+            (h.status === "queued" || h.status === "running") &&
+            !list.querySelector(`.history-item[data-job="${h.id}"] [data-action="cancel"]`)
+        );
+        if (!needsRemove) {
+          for (const el of list.querySelectorAll(".history-item")) {
+            el.classList.toggle("active", el.dataset.job === activeAgent1JobId);
+          }
+          return;
+        }
+      }
+      historySnapshot = snap;
+      list.innerHTML = "";
+      empty.style.display = rows && rows.length ? "none" : "block";
+      for (const h of rows || []) {
+        const files = (h.filenames || []).length
+          ? (h.filenames || []).map((f) => `<code>${escapeHtml(f)}</code>`).join(" ")
+          : "—";
+        const extracted =
+          h.extracted_count != null
+            ? `Extracted ${h.extracted_count}` +
+              (h.checked_count != null ? ` · checked ${h.checked_count}` : "") +
+              (h.site_limit != null ? ` / limit ${h.site_limit}` : "")
+            : "Waiting…";
+        const buckets = h.downloads_ready
+          ? `Blog ${h.blog_count || 0} · Listing ${h.listing_count || 0} · Website ${h.website_count || 0}`
+          : escapeHtml(h.message || h.status || "");
+        const canRemove = h.status === "queued" || h.status === "running";
+        const removeBtn = canRemove
+          ? `<button type="button" class="btn danger" data-action="cancel" data-job="${escapeHtml(h.id)}">Remove queue</button>`
+          : "";
+        const item = document.createElement("div");
+        item.className = "history-item" + (h.id === activeAgent1JobId ? " active" : "");
+        item.dataset.job = h.id;
+        item.dataset.status = h.status || "";
+        item.innerHTML = `
+          <div class="history-item-main">
+            <div class="history-item-files">${files}</div>
+            <div class="muted history-item-meta">${formatWhen(h.created_at)} · <span class="${statusClass(h.status)}">${escapeHtml(h.status)}</span></div>
+            <div class="history-item-stats">${escapeHtml(extracted)} — ${buckets}</div>
+          </div>
+          <div class="history-item-actions">
+            <button type="button" class="btn" data-action="view" data-job="${h.id}">View results</button>
+            ${removeBtn}
+            ${
+              h.downloads_ready
+                ? `<a class="btn secondary" href="/api/agent1/jobs/${h.id}/download/all" download>Full details</a>
+                   <a class="btn secondary" href="/api/agent1/jobs/${h.id}/download/extracted" download>Extracted</a>
+                   <a class="btn secondary" href="/api/agent1/jobs/${h.id}/download/blog" download>Blog</a>
+                   <a class="btn secondary" href="/api/agent1/jobs/${h.id}/download/listing" download>Listing</a>
+                   <a class="btn secondary" href="/api/agent1/jobs/${h.id}/download/website" download>Website</a>`
+                : canRemove
+                  ? `<span class="muted">Downloads after complete</span>`
+                  : `<span class="muted">Cancelled / no downloads</span>`
+            }
+          </div>`;
+        list.appendChild(item);
+      }
+    }
+
+    async function cancelAgent1Job(jobId) {
+      if (!jobId) return;
+      if (!confirm("Remove this job from the queue?")) return;
+      try {
+        await api(`/api/agent1/jobs/${jobId}/cancel`, { method: "POST" });
+        historySnapshot = "";
+        if (activeAgent1JobId === jobId) {
+          activeAgent1JobId = null;
+          agent1DetailCache = { id: null, status: null, updated: null };
+          document.getElementById("agent1-status").textContent = "cancelled: Cancelled by user";
+        }
+        await refresh();
+      } catch (err) {
+        alert(`Could not cancel: ${err.message || err}`);
+      }
+    }
+
+    function pickDefaultAgent1Job(jobs) {
+      const a1 = (jobs || []).filter((j) => j.kind === "site_finder");
+      const prefer = a1.find((j) => j.status === "running")
+        || a1.find((j) => j.status === "queued")
+        || a1.find((j) => j.status === "completed");
+      return prefer || null;
+    }
+
+    let agent1DetailCache = { id: null, status: null, updated: null };
+    async function loadAgent1Job(jobId, { force = false, scroll = false } = {}) {
+      if (!jobId) return;
+      try {
+        const job = await api(`/api/jobs/${jobId}`);
+        const key = `${job.status}|${job.updated_at}|${(job.progress || {}).checked || ""}|${(job.result || {}).extracted_count || ""}|${(job.result || {}).checked_count || ""}`;
+        if (!force && agent1DetailCache.id === jobId && agent1DetailCache.updated === key) {
+          document.getElementById("agent1-status").textContent =
+            `${job.status}: ${job.message || ""}`;
+          return;
+        }
+        agent1DetailCache = { id: jobId, status: job.status, updated: key };
+        renderAgent1Job(job);
+        if (scroll) {
+          document.getElementById("agent1-results-anchor")?.scrollIntoView({
+            behavior: "smooth",
+            block: "start",
+          });
+        }
+      } catch (err) {
+        document.getElementById("agent1-status").textContent =
+          `Could not load job: ${err.message || err}`;
+      }
+    }
+
+    function renderAgent1Job(job) {
+      if (!job || job.kind !== "site_finder") return;
+      document.getElementById("agent1-status").textContent =
+        `${job.status}: ${job.message || ""}`;
+      const result = job.result || {};
+      const progress = job.progress || {};
+      const extractedCount = result.extracted_count || progress.extracted_count || 0;
+      const checked = result.checked_count || progress.checked || 0;
+      const limit = result.site_limit || progress.to_check || "";
+      const names = result.filenames || (job.progress || {}).filenames || [];
+      const viewing = document.getElementById("agent1-viewing-label");
+      if (viewing) {
+        viewing.textContent = names.length
+          ? `— viewing ${names.join(", ")}`
+          : `— viewing job ${String(job.id).slice(0, 8)}…`;
+      }
+      const rf = result.range_from || progress.range_from;
+      const rt = result.range_to || progress.range_to;
+      const allSites = !!(result.all_sites || progress.all_sites);
+      const rangeNote = allSites
+        ? " · range: all"
+        : rf && rt
+          ? ` · range #${rf}–#${rt}`
+          : "";
+      document.getElementById("agent1-extract-summary").textContent =
+        extractedCount
+          ? `Extracted ${extractedCount} unique URLs` +
+            (checked ? ` · researched ${checked}${limit ? "/" + limit : ""}` : " · research running…") +
+            rangeNote
+          : (job.status === "queued" || job.status === "running"
+              ? "Extracting URLs…"
+              : job.status === "failed" || job.status === "cancelled"
+                ? "This job has no extract/results — open a completed run from History."
+                : "No extract yet.");
+
+      const filesBox = document.getElementById("agent1-uploaded-files");
+      filesBox.innerHTML = names.length
+        ? `<strong>Uploaded files:</strong> ${names.map((n) => `<code>${n}</code>`).join(", ")}`
+        : "";
+
+      const extracted = result.extracted_urls || [];
+      document.getElementById("extract-empty").style.display = extracted.length ? "none" : "block";
+      fillRows("extract-body", extracted, [
+        (r) => r.site_name || "",
+        (r) => `<a href="${r.url}" target="_blank" rel="noopener">${r.url || ""}</a>`,
+        (r) => r.signals || "",
+        (r) => r.status || "",
+      ]);
+
+      const free = result.free_sites || [];
+      const buckets = result.by_criteria || {};
+      const isBlog = (r) => (r.criteria || "").toLowerCase().includes("blog posting");
+      const isListing = (r) => (r.criteria || "").toLowerCase().includes("business listing");
+      const isWebsite = (r) => (r.criteria || "").toLowerCase().includes("website creation");
+      const blogRaw = (buckets.blog_posting || free.filter(isBlog)).filter(
+        (r) => r.cloudflare_status === "not_protected"
+      );
+      const listingRaw = (buckets.business_listing || free.filter(isListing)).filter(
+        (r) => r.cloudflare_status === "not_protected"
+      );
+      const websiteRaw = (buckets.website_creation || free.filter(isWebsite)).filter(
+        (r) => r.cloudflare_status === "not_protected"
+      );
+      const blogCfCount = (buckets.blog_cf_protected || free.filter(
+        (r) => isBlog(r) && r.cloudflare_status === "protected"
+      )).length;
+      const listingCfCount = (buckets.listing_cf_protected || free.filter(
+        (r) => isListing(r) && r.cloudflare_status === "protected"
+      )).length;
+      const websiteCfCount = (buckets.website_cf_protected || free.filter(
+        (r) => isWebsite(r) && r.cloudflare_status === "protected"
+      )).length;
+
+      document.getElementById("blog-empty").style.display = blogRaw.length ? "none" : "block";
+      fillRows("blog-body", blogRaw, sectionCols());
+      document.getElementById("listing-empty").style.display = listingRaw.length ? "none" : "block";
+      fillRows("listing-body", listingRaw, sectionCols());
+      document.getElementById("website-empty").style.display = websiteRaw.length ? "none" : "block";
+      fillRows("website-body", websiteRaw, sectionCols());
+
+      const blogHint = document.getElementById("blog-cf-hint");
+      const listingHint = document.getElementById("listing-cf-hint");
+      const websiteHint = document.getElementById("website-cf-hint");
+      if (job.status === "completed") {
+        blogHint.hidden = false;
+        listingHint.hidden = false;
+        websiteHint.hidden = false;
+        blogHint.textContent = blogCfCount
+          ? `${blogCfCount} free Blog site(s) are Cloudflare-protected — use “CF protected ↓” to download.`
+          : "No Cloudflare-protected free Blog sites in this run.";
+        listingHint.textContent = listingCfCount
+          ? `${listingCfCount} free Listing site(s) are Cloudflare-protected — use “CF protected ↓” to download.`
+          : "No Cloudflare-protected free Listing sites in this run.";
+        websiteHint.textContent = websiteCfCount
+          ? `${websiteCfCount} free Website Creation site(s) are Cloudflare-protected — use “CF protected ↓” to download.`
+          : "No Cloudflare-protected free Website Creation sites in this run.";
+      } else {
+        blogHint.hidden = true;
+        listingHint.hidden = true;
+        websiteHint.hidden = true;
+      }
+
+      const dlIds = [
+        ["dl-extracted", "extracted"],
+        ["dl-blog", "blog"],
+        ["dl-listing", "listing"],
+        ["dl-website", "website"],
+        ["dl-blog-cf", "blog_cf"],
+        ["dl-listing-cf", "listing_cf"],
+        ["dl-website-cf", "website_cf"],
+        ["dl-all", "all"],
+        ["dl-free", "free"],
+        ["dl-notcf", "not_cloudflare"],
+        ["dl-cf", "cloudflare"],
+      ];
+      for (const [id, report] of dlIds) {
+        const el = document.getElementById(id);
+        if (!el) continue;
+        if (job.status === "completed") {
+          el.hidden = false;
+          el.href = `/api/agent1/jobs/${job.id}/download/${report}`;
+        } else {
+          el.hidden = true;
+        }
+      }
+    }
+
+    async function refresh() {
+      const me = await api("/api/actions/status");
+      const badge = document.getElementById("action-badge");
+      if (me.open_actions > 0) {
+        badge.textContent = String(me.open_actions);
+        badge.classList.remove("hidden");
+      } else {
+        badge.classList.add("hidden");
+      }
+
+      const actions = await api("/api/actions/open");
+      const body = document.getElementById("actions-body");
+      const empty = document.getElementById("actions-empty");
+      body.innerHTML = "";
+      empty.style.display = actions.length ? "none" : "block";
+      for (const a of actions) {
+        if (!knownActions.has(a.id)) {
+          knownActions.add(a.id);
+          showToast(a);
+        }
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${a.site_name}</td>
+          <td><span class="${statusClass(a.status)}">${a.reason}</span></td>
+          <td>${a.instruction}</td>
+          <td><a class="btn" href="${a.screen_path}">Open</a></td>`;
+        body.appendChild(tr);
+      }
+      const openIds = new Set(actions.map((a) => a.id));
+      knownActions = new Set([...knownActions].filter((id) => openIds.has(id)));
+
+      const jobs = await api("/api/jobs");
+      const history = await api("/api/agent1/history");
+      renderAgent1History(history);
+      const jobsBody = document.getElementById("jobs-body");
+      const a2Body = document.getElementById("agent2-jobs-body");
+      jobsBody.innerHTML = "";
+      a2Body.innerHTML = "";
+      for (const j of jobs) {
+        if (j.kind === "site_finder") {
+          // handled after loop via pickDefaultAgent1Job
+        } else if (j.kind === "backlink_creator") {
+          const tr = document.createElement("tr");
+          const canCancel = ["queued", "running", "waiting_for_user"].includes(j.status);
+          const primary = j.open_action
+            ? `<a class="btn" href="${j.open_action.screen_path}">Remote Screen</a>`
+            : `<button type="button" class="btn secondary" data-a2-action="view" data-job="${j.id}">View</button>`;
+          const cancelBtn = canCancel
+            ? `<button type="button" class="btn danger" data-a2-action="cancel" data-job="${j.id}">Cancel</button>`
+            : "";
+          tr.innerHTML = `
+            <td>${j.title}</td>
+            <td><span class="${statusClass(j.status)}">${j.status}</span></td>
+            <td>${j.message || j.error || ""}</td>
+            <td><div class="row" style="gap:0.35rem;flex-wrap:wrap">${primary}${cancelBtn}</div></td>`;
+          tr.querySelector('[data-a2-action="view"]')?.addEventListener("click", () => {
+            activeAgent2JobId = j.id;
+            loadAgent2Job(j.id);
+          });
+          tr.querySelector('[data-a2-action="cancel"]')?.addEventListener("click", () => {
+            cancelAgent2Job(j.id).catch(console.error);
+          });
+          a2Body.appendChild(tr);
+          if (activeAgent2JobId === j.id || (!activeAgent2JobId && j === jobs.find((x) => x.kind === "backlink_creator"))) {
+            activeAgent2JobId = j.id;
+            loadAgent2Job(j.id);
+          }
+        } else {
+          const tr = document.createElement("tr");
+          const link = j.open_action
+            ? `<a class="btn" href="${j.open_action.screen_path}">Remote Screen</a>`
+            : "";
+          tr.innerHTML = `
+            <td>${j.title}<div class="muted">${j.site_name}</div></td>
+            <td><span class="${statusClass(j.status)}">${j.status}</span></td>
+            <td>${j.message || j.error || ""}</td>
+            <td>${link}</td>`;
+          jobsBody.appendChild(tr);
+        }
+      }
+
+      if (!activeAgent1JobId) {
+        const pick = pickDefaultAgent1Job(jobs);
+        if (pick) activeAgent1JobId = pick.id;
+      }
+      if (activeAgent1JobId) {
+        loadAgent1Job(activeAgent1JobId);
+      }
+    }
+
+    document.getElementById("agent1-history-list")?.addEventListener("click", (e) => {
+      const cancelBtn = e.target.closest("[data-action='cancel']");
+      if (cancelBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        cancelAgent1Job(cancelBtn.getAttribute("data-job"));
+        return;
+      }
+      const btn = e.target.closest("[data-action='view']");
+      if (!btn) return;
+      e.preventDefault();
+      const jobId = btn.getAttribute("data-job");
+      if (!jobId) return;
+      activeAgent1JobId = jobId;
+      agent1DetailCache = { id: null, status: null, updated: null };
+      for (const el of document.querySelectorAll("#agent1-history-list .history-item")) {
+        el.classList.toggle("active", el.dataset.job === jobId);
+      }
+      loadAgent1Job(jobId, { force: true, scroll: true });
+    });
+
+    loadAgent2Sources().catch(console.error);
+    loadUserProfiles().catch(console.error);
+    refresh().catch(console.error);
+    setInterval(() => refresh().catch(() => {}), 3000);
+  </script>
+</body>
+</html>
