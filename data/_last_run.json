@@ -1,0 +1,23 @@
+{
+  "agent1": {
+    "id": "1fee9d38-6296-4134-99bc-d1b0f66b9f60",
+    "status": "completed",
+    "message": "Done. Extracted 3, checked 3. Blog 1, Listing 0, Website 0 (free+not-CF)."
+  },
+  "agent2": {
+    "id": "d128cacf-3733-41ff-9123-49ef4ef68c48",
+    "status": "completed",
+    "message": "Done. Verified backlinks: 1",
+    "open_action": null,
+    "created_links": [
+      {
+        "type": "Blog Posting",
+        "label": "Blog article",
+        "anchor": "MarkGrid",
+        "live_url": "http://localhost:8000/demo/agent2/live/8e30a095dc33",
+        "site_name": "Local Demo Blog",
+        "target_url": "https://www.roshan.af/"
+      }
+    ]
+  }
+}

@@ -1083,13 +1083,15 @@
           return p.backlink_status || "";
         },
         (r) => {
-          const live = ((placementOf(r, typeName) || {}).live_url || "").trim();
-          if (!live || isSameAsBacklink(live)) return "";
+          const p = placementOf(r, typeName) || {};
+          const live = (p.live_url || "").trim();
+          // Only show Live URL when the published post was verified (Created)
+          if (p.backlink_status !== "Created" || !live || isSameAsBacklink(live)) return "";
           return `<a href="${live}" target="_blank" rel="noopener">${live}</a>`;
         },
         (r) => {
           const p = placementOf(r, typeName) || {};
-          if (isSameAsBacklink(p.live_url)) return "";
+          if (p.backlink_status !== "Created") return "";
           return p.dofollow || "";
         },
         (r) => {

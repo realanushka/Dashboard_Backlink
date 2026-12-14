@@ -136,21 +136,29 @@ def _apply_live_result(
     live_url: str,
     target_url: str,
     account_status: str = "Created",
+    site_url: str = "",
 ) -> None:
+    """Keep Live URL only when the page is a real published post AND backlink verifies."""
     label = _placement_label(placement_type)
     live = (live_url or "").strip()
+    site_home = site_url or site.get("url") or ""
     base = {
         "type": placement_type,
         "label": label,
         "account_status": account_status,
-        "live_url": live,
+        "live_url": "",
         "dofollow": "",
         "error": "",
     }
     if not live:
         _upsert_placement(
             site,
-            {**base, "backlink_status": "Failed", "error": f"No {label.lower()} live URL provided"},
+            {
+                **base,
+                "account_status": "Failed",
+                "backlink_status": "Failed",
+                "error": f"No published {label.lower()} URL captured",
+            },
         )
         return
     if _live_equals_target(live, target_url):
@@ -158,11 +166,25 @@ def _apply_live_result(
             site,
             {
                 **base,
-                "live_url": "",
+                "account_status": "Failed",
                 "backlink_status": "Failed",
                 "error": (
-                    f"Live URL must be the published {label.lower()} page on "
-                    f"{site.get('site_name') or 'this site'}, not your Backlink URL"
+                    f"Captured URL was your Backlink URL — need the published {label.lower()} "
+                    f"page on {site.get('site_name') or 'this site'}"
+                ),
+            },
+        )
+        return
+    if not _looks_like_published_url(live, site_home, target_url):
+        _upsert_placement(
+            site,
+            {
+                **base,
+                "account_status": "Failed",
+                "backlink_status": "Failed",
+                "error": (
+                    f"Captured URL is not a published {label.lower()} page "
+                    f"(homepage/search/login rejected): {live[:120]}"
                 ),
             },
         )
@@ -173,18 +195,25 @@ def _apply_live_result(
             site,
             {
                 **base,
+                "account_status": "Created",
+                "live_url": live,
                 "backlink_status": "Created",
                 "dofollow": proof.get("dofollow") or "",
                 "error": "",
             },
         )
     else:
+        # Do NOT keep junk Live URL when the post/backlink was not verified
         _upsert_placement(
             site,
             {
                 **base,
+                "account_status": "Failed",
                 "backlink_status": "Failed",
-                "error": proof.get("error") or "Backlink not verified on live page",
+                "error": (
+                    proof.get("error")
+                    or "Published page did not contain your Backlink URL — publish not confirmed"
+                ),
             },
         )
 
@@ -396,6 +425,7 @@ def _run_demo_blog(
         live_url=live or "",
         target_url=profile["target_url"],
         account_status="Created",
+        site_url=site.get("url") or "",
     )
     _persist_sites(db, job, sites)
 
@@ -484,6 +514,7 @@ def _run_demo_listing(
         live_url=live or "",
         target_url=profile["target_url"],
         account_status="Created",
+        site_url=site.get("url") or "",
     )
     _persist_sites(db, job, sites)
 
@@ -644,18 +675,44 @@ def _try_click_publish(driver) -> bool:
 
 
 def _looks_like_published_url(url: str, site_url: str, backlink: str) -> bool:
+    """True only for a plausible published post/listing page — not home/search/login."""
     if not url or not url.startswith("http"):
         return False
     if _live_equals_target(url, backlink):
         return False
-    # Still on the starting homepage with only a trailing slash difference → weak
     if _url_path_key(url) == _url_path_key(site_url):
         return False
-    # Prefer same host as the site
-    if _norm_host(url) and _norm_host(site_url) and _norm_host(url) != _norm_host(site_url):
-        # Some hosts redirect to a subdomain — still OK if not the backlink host
-        if _norm_host(url) == _norm_host(backlink):
-            return False
+    try:
+        p = urlparse(url)
+    except Exception:  # noqa: BLE001
+        return False
+    path = (p.path or "/").lower()
+    query = (p.query or "").lower()
+    # Junk / not a content page
+    junk_bits = (
+        "/search",
+        "/login",
+        "/signin",
+        "/signup",
+        "/register",
+        "/account",
+        "/auth",
+        "/pricing",
+        "/case-studies",
+        "/features",
+        "/about",
+        "/contact",
+    )
+    if any(b in path for b in junk_bits):
+        return False
+    if "q=" in query or "cx=" in query or "s=" == query[:2] or "search" in query:
+        return False
+    # Bare root or near-root is not a published post
+    clean = path.rstrip("/") or "/"
+    if clean == "/":
+        return False
+    if _norm_host(url) and _norm_host(backlink) and _norm_host(url) == _norm_host(backlink):
+        return False
     return True
 
 
@@ -793,8 +850,16 @@ def _run_assisted(
             live_url=auto_live,
             target_url=target,
             account_status="Created",
+            site_url=site_url,
         )
-        return
+        # Only skip Remote Screen when verify succeeded (Live URL kept)
+        after = {
+            p.get("type"): p
+            for p in (site.get("placements") or [])
+        }.get(placement_type) or {}
+        if after.get("backlink_status") == "Created" and (after.get("live_url") or "").strip():
+            return
+        # else fall through to Remote Screen for a real publish
 
     # --- Human help only when needed; Done = capture current browser URL ---
     site["account_status"] = "Waiting for user"
@@ -825,11 +890,11 @@ def _run_assisted(
         driver,
         reason="verification",
         instruction=(
-            f"Agent 2 opened {site_name} and tried to publish the {label.lower()} automatically. "
-            f"If CAPTCHA / login / editor still needs you: finish on the live screen."
+            f"Finish publishing the {label.lower()} on {site_name} while logged into YOUR account. "
             f"{draft_hint} "
-            f"When the published {label.lower()} page is open in the browser, click Done — "
-            f"Agent 2 captures that page URL itself (do not paste {target}). "
+            f"Open the published post page itself (must show your content + Backlink {target}). "
+            f"Do NOT leave homepage/search/login open. Then click Done — "
+            f"Agent 2 saves that published-page URL only after it verifies the backlink. "
             "Skip = skip this placement. Never bypass CAPTCHA — solve it on screen."
         ),
         # Optional OTP only — published URL is taken from the browser, not typed by the user
@@ -883,7 +948,7 @@ def _run_assisted(
         )
         live = _browser_current_url(driver)
 
-    if not live or _live_equals_target(live, target):
+    if not live or _live_equals_target(live, target) or not _looks_like_published_url(live, site_url, target):
         _upsert_placement(
             site,
             {
@@ -893,8 +958,8 @@ def _run_assisted(
                 "backlink_status": "Failed",
                 "live_url": "",
                 "error": (
-                    f"Could not capture published {label.lower()} URL from the browser. "
-                    f"Leave the published page open on {site_name}, then Done again on the next run."
+                    f"Could not capture a published {label.lower()} page URL. "
+                    f"Open the actual post (logged-in, content + backlink visible), then Done."
                 ),
             },
         )
@@ -906,6 +971,7 @@ def _run_assisted(
         live_url=live,
         target_url=target,
         account_status="Created",
+        site_url=site_url,
     )
 
 
