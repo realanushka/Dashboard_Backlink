@@ -1,0 +1,38 @@
+{
+  "picked": "Rentry https://rentry.co/",
+  "from_list": "blog-posting-urls.csv (row 1 playbook-ready)",
+  "agent1": "eaafd52e-af81-43e2-961f-0be52260cafb",
+  "agent2": "fa052634-7239-48c3-a939-b1d98ad9dc84",
+  "status": "completed",
+  "message": "Done. Verified backlinks: 1",
+  "created_links": [
+    {
+      "type": "Blog Posting",
+      "label": "Blog article",
+      "anchor": "Roshan",
+      "live_url": "https://rentry.co/9ktf3ayu",
+      "site_name": "rentry.co",
+      "target_url": "https://markgrid.ai/"
+    }
+  ],
+  "sites": [
+    {
+      "site_name": "rentry.co",
+      "live_url": "https://rentry.co/9ktf3ayu",
+      "backlink_status": "Created",
+      "error": "",
+      "placements": [
+        {
+          "type": "Blog Posting",
+          "error": "",
+          "label": "Blog article",
+          "dofollow": "Dofollow",
+          "live_url": "https://rentry.co/9ktf3ayu",
+          "playbook": "rentry",
+          "account_status": "Created",
+          "backlink_status": "Created"
+        }
+      ]
+    }
+  ]
+}

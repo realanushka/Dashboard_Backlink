@@ -159,7 +159,7 @@
 
         <div class="panel">
           <h3>1. Choose Agent 1 results</h3>
-          <p class="muted">Pick a completed Agent 1 job. Then choose <strong>criteria</strong> (Blog / Listing / Website) and a <strong>site range</strong> (e.g. 1–7, next batch 8–27). Tables show only that batch of free + not-Cloudflare sites.</p>
+          <p class="muted">Pick a completed Agent 1 job (same upload/CSV). Then choose <strong>criteria</strong> (Blog / Listing / Website) and a <strong>site range</strong> (e.g. 1–1 for one URL). Tables show <strong>only URLs from that Agent 1 file</strong> — no extra Rentry/Telegraph inject. Listing sites with a recipe may appear even if Cloudflare-tagged.</p>
           <div class="row" style="margin-top:0.75rem; gap:0.75rem; flex-wrap:wrap; align-items:center">
             <select id="a2-source" style="min-width:280px"></select>
             <button type="button" class="btn secondary" id="a2-refresh-sources">Refresh</button>
@@ -170,8 +170,8 @@
           <div class="row" style="margin-top:1rem; gap:1rem; flex-wrap:wrap; align-items:flex-end">
             <label>Criteria
               <select id="a2-criteria" style="display:block;min-width:200px">
-                <option value="blog" selected>Blog Posting</option>
-                <option value="listing">Business Listing</option>
+                <option value="blog">Blog Posting</option>
+                <option value="listing" selected>Business Listing</option>
                 <option value="website">Website Creation</option>
                 <option value="all">Blog + Listing</option>
               </select>
@@ -257,7 +257,7 @@
               <label>Business hours <input id="a2-biz-hours" placeholder="Mon–Fri 9–6" style="display:block;min-width:160px" /></label>
             </div>
             <div class="row" style="margin-top:1rem; gap:0.75rem; flex-wrap:wrap; align-items:center">
-              <label><input id="a2-demos" type="checkbox" /> Include local demo Blog + Listing (OTP on Remote Screen)</label>
+              <label><input id="a2-demos" type="checkbox" /> Include local demo Blog + Listing (optional test only — off by default; real sites use Remote Screen for CAPTCHA)</label>
               <button class="btn" type="submit" id="a2-start">Start Agent 2</button>
             </div>
             <p class="muted" style="margin-top:0.5rem">
@@ -316,6 +316,16 @@
           <div class="row" style="justify-content:space-between; align-items:center">
             <h3 style="margin:0">Report</h3>
             <a class="btn secondary" id="a2-dl-report" href="#" hidden>Download .md</a>
+          </div>
+          <div id="a2-report-name-status" hidden style="margin-top:0.85rem">
+            <h4 style="margin:0 0 0.35rem">Name — Status</h4>
+            <p class="muted" style="margin-top:0">
+              Report file name + kitni sites pe backlink create ho chuka (jaise 7/7, 20/20, All/All). Download .md mein saari Live URLs save hoti hain.
+            </p>
+            <table>
+              <thead><tr><th>Name</th><th>Status</th><th>Live links</th></tr></thead>
+              <tbody id="a2-report-name-status-body"></tbody>
+            </table>
           </div>
           <div id="a2-created-links-panel" hidden style="margin-top:0.85rem">
             <h4 style="margin:0 0 0.35rem">Created backlinks</h4>
@@ -568,7 +578,7 @@
       if (!id) return;
       syncA2RangeInputs();
       await loadA2DownloadBox(id);
-      const criteriaSel = a2Criteria();
+      let criteriaSel = a2Criteria();
       const allSites = a2AllSites();
       const from = a2RangeFrom();
       const to = a2RangeTo();
@@ -578,13 +588,31 @@
         range_to: String(to),
         all_sites: allSites ? "true" : "false",
       });
-      const data = await api(`/api/agent2/source-jobs/${id}/sites?${qs}`);
+      let data = await api(`/api/agent2/source-jobs/${id}/sites?${qs}`);
+      // Auto-switch criteria when this file has sites in another lane (fixes Rentry CSV + Listing error)
+      const suggested = data.suggested_criteria;
+      const lane = data.lane_totals || data.totals || {};
+      if (!(data.total || 0) && suggested && suggested !== criteriaSel && (lane[suggested] || 0) > 0) {
+        const sel = document.getElementById("a2-criteria");
+        if (sel) sel.value = suggested;
+        criteriaSel = suggested;
+        const qs2 = new URLSearchParams({
+          criteria: criteriaSel,
+          range_from: "1",
+          range_to: String(Math.max(1, lane[suggested] || 1)),
+          all_sites: allSites ? "true" : "false",
+        });
+        document.getElementById("a2-range-from").value = "1";
+        document.getElementById("a2-range-to").value = String(Math.max(1, lane[suggested] || 1));
+        data = await api(`/api/agent2/source-jobs/${id}/sites?${qs2}`);
+      }
       const total = data.total || 0;
       const criteria = data.criteria || criteriaSel;
+      const laneTxt = `Blog ${lane.blog || 0} · Listing ${lane.listing || 0} · Website ${lane.website || 0}`;
       document.getElementById("a2-source-meta").textContent =
-        `Agent 1 job ready — total free+not-CF for this criteria: ${total}`;
+        `Agent 1 job ready — ${total} site(s) for ${criteria}. File lanes: ${laneTxt}`;
       document.getElementById("a2-range-meta").textContent = !total
-        ? "No sites match this criteria (need free Yes/Unclear + not Cloudflare)."
+        ? `No sites in this file for the selected lane. File has: ${laneTxt}. Pick matching criteria (Rentry→Blog, Brownbook→Listing).`
         : allSites
           ? `All sites selected — showing #${data.range_from}–${data.range_to} of ${total} (full list for this criteria).`
           : `Showing sites #${data.range_from}–${data.range_to} of ${total} (batch ${data.batch_count}). Next batch example: ${data.range_to + 1}–${Math.min(total, data.range_to + 20)}.`;
@@ -1205,11 +1233,57 @@
       }
 
       const dl = document.getElementById("a2-dl-report");
-      if (job.status === "completed" || result.report_ready) {
+      const nameStatus = document.getElementById("a2-report-name-status");
+      const nameStatusBody = document.getElementById("a2-report-name-status-body");
+      const reportDone = job.status === "completed" || result.report_ready;
+      if (reportDone) {
         dl.hidden = false;
         dl.href = `/api/agent2/jobs/${job.id}/download/report`;
+        // Name — Status: file name + created/total (7/7, All/All, …)
+        let summary = result.report_summary || null;
+        if (!summary) {
+          const total = sites.length;
+          const withLive = new Set();
+          for (const link of createdLinks) {
+            if ((link.live_url || "").trim()) withLive.add(link.site_name || link.live_url);
+          }
+          // Also count from site placements if createdLinks empty build already ran
+          for (const s of sites) {
+            const placements = s.placements || [];
+            const ok = placements.some(
+              (p) => p.backlink_status === "Created" && (p.live_url || "").trim() && !isSameAsBacklink(p.live_url)
+            ) || (s.backlink_status === "Created" && (s.live_url || "").trim() && !isSameAsBacklink(s.live_url));
+            if (ok) withLive.add(s.site_name || s.url || "");
+          }
+          const done = withLive.size;
+          const status = total ? `${done}/${total}` : `${createdLinks.length}/0`;
+          summary = {
+            filename: (result.reports && result.reports.report_filename) || `agent2-report-${job.id}.md`,
+            status,
+            status_all: total && done >= total ? "All/All" : status,
+            live_count: createdLinks.length,
+            complete: !!(total && done >= total),
+          };
+        }
+        if (nameStatus && nameStatusBody) {
+          nameStatus.hidden = false;
+          // Prefer All/All when every site succeeded; else N/N (7/7, 20/20, …)
+          let statusText = summary.status || "0/0";
+          if (summary.complete) {
+            statusText = summary.status_all || summary.status || "All/All";
+            if (summary.status_numeric && summary.status_numeric !== statusText) {
+              statusText = `${statusText} (${summary.status_numeric})`;
+            }
+          }
+          nameStatusBody.innerHTML = `<tr>
+            <td>${escapeHtml(summary.filename || `agent2-report-${job.id}.md`)}</td>
+            <td><strong>${escapeHtml(statusText)}</strong></td>
+            <td>${escapeHtml(String(summary.live_count != null ? summary.live_count : createdLinks.length))}</td>
+          </tr>`;
+        }
       } else {
         dl.hidden = true;
+        if (nameStatus) nameStatus.hidden = true;
       }
     }
 

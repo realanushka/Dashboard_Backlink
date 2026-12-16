@@ -1,6 +1,7 @@
 """Verify a backlink exists on a live page. Never invent success."""
 from __future__ import annotations
 
+import re
 from typing import Any
 from urllib.parse import urlparse
 
@@ -42,6 +43,9 @@ def verify_backlink(live_url: str, target_url: str, *, allow_local_demo: bool = 
         "target_url": target_url,
         "dofollow": "",
         "anchor_text": "",
+        "rel": "",
+        "plain_text_only": False,
+        "notes": "",
         "error": "",
     }
     try:
@@ -55,7 +59,8 @@ def verify_backlink(live_url: str, target_url: str, *, allow_local_demo: bool = 
         if r.status_code >= 400:
             out["error"] = f"HTTP {r.status_code}"
             return out
-        soup = BeautifulSoup(r.text or "", "lxml")
+        html = r.text or ""
+        soup = BeautifulSoup(html, "lxml")
         for a in soup.find_all("a", href=True):
             href = a["href"].strip()
             # Resolve relative against live_url lightly
@@ -68,13 +73,26 @@ def verify_backlink(live_url: str, target_url: str, *, allow_local_demo: bool = 
             if isinstance(rel, str):
                 rel = rel.split()
             rel_l = {x.lower() for x in rel}
-            nofollow = "nofollow" in rel_l
+            nofollow = bool(rel_l & {"nofollow", "ugc", "sponsored"})
             out["verified"] = True
             out["dofollow"] = "Nofollow" if nofollow else "Dofollow"
+            out["rel"] = " ".join(sorted(rel_l))
             out["anchor_text"] = a.get_text(" ", strip=True)[:200]
+            note_bits = ["hyperlink to target found"]
+            if "ugc" in rel_l:
+                note_bits.append("rel=ugc")
+            if "sponsored" in rel_l:
+                note_bits.append("rel=sponsored")
+            out["notes"] = "; ".join(note_bits)
             out["error"] = ""
             return out
-        out["error"] = "Target URL not found as a link on the live page"
+        # Plain-text mention is not success — surface it for the report
+        if re.search(re.escape(target.rstrip("/")), html, re.I):
+            out["plain_text_only"] = True
+            out["notes"] = "target URL appears as plain text, not as a hyperlink"
+            out["error"] = "Target URL found as plain text only (not a hyperlink)"
+        else:
+            out["error"] = "Target URL not found as a link on the live page"
     except UnsafeURLError as exc:
         out["error"] = f"blocked unsafe URL: {exc}"
     except Exception as exc:  # noqa: BLE001

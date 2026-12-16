@@ -10,15 +10,29 @@
   <main class="main" style="padding-top:1rem">
     <div class="topbar">
       <h2>Remote Screen</h2>
-      <a class="btn secondary" href="/?view=agent2">Back to Agent 2</a>
+      <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+        <a class="btn secondary" id="open-novnc" href="http://localhost:7900/vnc.html?autoconnect=1&resize=scale" target="_blank" rel="noopener">Open screen in new tab</a>
+        <a class="btn secondary" href="/?view=agent2">Back to Agent 2</a>
+      </div>
     </div>
     <div class="remote-layout">
       <div class="screen-frame">
-        <iframe id="novnc" title="Live browser" allow="clipboard-read; clipboard-write"></iframe>
+        <iframe
+          id="novnc"
+          title="Live browser"
+          allow="clipboard-read; clipboard-write; fullscreen"
+          referrerpolicy="no-referrer-when-downgrade"
+        ></iframe>
       </div>
       <aside class="panel side-panel">
         <h3 id="site-name">Site</h3>
         <p class="muted" id="instruction">Loading…</p>
+        <p class="muted" id="novnc-hint" style="font-size:.85rem">
+          Left = real Selenium Chrome (same session Agent 2 uses).
+          Prefer <strong>Open screen in new tab</strong> → <code>localhost:7900</code> if the iframe stays black.
+          Finish login/CAPTCHA there, then come back here and click <strong>Done</strong>.
+        </p>
+        <p class="muted" id="chrome-url" style="font-size:.85rem;word-break:break-all"></p>
         <div id="fields"></div>
         <div class="actions">
           <button class="btn" id="btn-done">Done</button>
@@ -27,9 +41,8 @@
         </div>
         <p class="error" id="error"></p>
         <p class="muted" style="margin-top:1rem;font-size:.85rem">
-          Finish login + publish on the live screen if needed. Leave the browser on the
-          <strong>published blog/listing page</strong> (your content + Backlink visible — not home/search).
-          Click <strong>Done</strong> — Agent 2 saves that URL only after it verifies the backlink.
+          Leave the browser on the <strong>published listing/post page</strong> (not home/search),
+          then <strong>Done</strong>. Agent 2 verifies the backlink before saving Live URL.
         </p>
       </aside>
     </div>
@@ -39,12 +52,35 @@
     const token = location.pathname.split("/").pop();
     let action = null;
 
+    function novncSrc(base) {
+      // Direct Selenium noVNC (7900) is more reliable than nginx /novnc/websockify in some browsers.
+      const direct = "http://localhost:7900/vnc.html?autoconnect=1&resize=scale";
+      const u = (base || direct).trim();
+      // If API still returns /novnc/…, prefer direct 7900 for the iframe stream
+      const finalUrl = u.includes("/novnc/") ? direct : u;
+      const sep = finalUrl.includes("?") ? "&" : "?";
+      return finalUrl + sep + "_ts=" + Date.now();
+    }
+
     async function load() {
       const data = await api(`/api/remote/${token}`);
       action = data.action;
       document.getElementById("site-name").textContent = action.site_name || "Site";
-      document.getElementById("instruction").textContent = action.instruction;
-      document.getElementById("novnc").src = data.novnc_url;
+      document.getElementById("instruction").textContent = action.instruction || "";
+      const text = action.instruction || "";
+      const urls = text.match(/https?:\/\/[^\s)]+/g) || [];
+      const prefer =
+        urls.find((u) => /add-business|\/business\//i.test(u)) ||
+        urls.find((u) => /brownbook/i.test(u)) ||
+        urls[0];
+      if (prefer) {
+        document.getElementById("chrome-url").textContent = "Expected Chrome page: " + prefer;
+      }
+      const novncUrl = novncSrc(data.novnc_url);
+      const frame = document.getElementById("novnc");
+      frame.src = novncUrl;
+      const openBtn = document.getElementById("open-novnc");
+      if (openBtn) openBtn.href = "http://localhost:7900/vnc.html?autoconnect=1&resize=scale";
 
       const fields = document.getElementById("fields");
       fields.innerHTML = "";
@@ -72,7 +108,6 @@
           method: "POST",
           body: JSON.stringify({ decision, values }),
         });
-        // After permission, always return to Agent 2 (not Agent 1)
         const jobId = action && action.job_id ? String(action.job_id) : "";
         const back =
           "/?view=agent2" + (jobId ? `&job=${encodeURIComponent(jobId)}` : "");

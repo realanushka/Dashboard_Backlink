@@ -17,7 +17,9 @@ from app.services import jobs as job_service
 from app.services.agent2_report import agent2_report_markdown
 from app.services.agent2_sites import (
     demo_sites,
+    lane_totals,
     list_eligible_agent2_sites,
+    pick_best_criteria,
     select_agent2_sites,
     slice_sites,
 )
@@ -59,7 +61,7 @@ class Agent2StartRequest(BaseModel):
     range_to: int = Field(default=7, ge=1, le=100000)
     all_sites: bool = False  # if true, ignore range and use every eligible site for criteria
     site_limit: int = Field(default=7, ge=1, le=100000)  # legacy; used if range_to omitted by old clients
-    include_demo_sites: bool = True
+    include_demo_sites: bool = False
 
 
 class DraftApprovalRequest(BaseModel):
@@ -314,6 +316,8 @@ def source_sites(
     if mode not in CRITERIA_VALUES:
         raise HTTPException(status_code=400, detail="criteria must be blog, listing, website, or all")
     start = 1 if all_sites else max(1, int(range_from or 1))
+    totals_all = lane_totals(job.result or {})
+    suggested = pick_best_criteria(job.result or {}, preferred=mode)
 
     def _batch_for(crit: str) -> tuple[list[dict[str, Any]], int, int, int]:
         rows = list_eligible_agent2_sites(job.result or {}, criteria=crit)
@@ -345,6 +349,8 @@ def source_sites(
             "website": [],
             "all": blog_rows + listing_rows,
             "totals": {"blog": blog_total, "listing": listing_total, "website": 0},
+            "suggested_criteria": suggested,
+            "lane_totals": totals_all,
         }
 
     batch, total, shown_from, shown_to = _batch_for(mode)
@@ -360,10 +366,12 @@ def source_sites(
         "website": batch if mode == "website" else [],
         "all": batch,
         "totals": {
-            "blog": total if mode == "blog" else 0,
-            "listing": total if mode == "listing" else 0,
-            "website": total if mode == "website" else 0,
+            "blog": totals_all["blog"],
+            "listing": totals_all["listing"],
+            "website": totals_all["website"],
         },
+        "suggested_criteria": suggested,
+        "lane_totals": totals_all,
     }
 
 
@@ -382,6 +390,16 @@ def start_agent2(
     mode = (body.criteria or "blog").strip().lower()
     if mode not in CRITERIA_VALUES:
         raise HTTPException(status_code=400, detail="criteria must be blog, listing, website, or all")
+
+    totals = lane_totals(source.result or {})
+    # Auto-fix wrong criteria (e.g. Listing selected but file only has Rentry/blog)
+    if mode != "all":
+        probe = list_eligible_agent2_sites(source.result or {}, criteria=mode)
+        if not probe:
+            fixed = pick_best_criteria(source.result or {}, preferred=mode)
+            if fixed != mode and totals.get(fixed, 0) > 0:
+                mode = fixed
+
     if body.all_sites:
         if mode == "all":
             sites = list_eligible_agent2_sites(source.result or {}, criteria="blog") + list_eligible_agent2_sites(
@@ -410,6 +428,13 @@ def start_agent2(
             range_from=range_from,
             range_to=range_to,
         )
+        # If range was past end of a tiny list, fall back to 1–N for this file
+        if not sites:
+            all_in_lane = list_eligible_agent2_sites(source.result or {}, criteria=mode)
+            if all_in_lane:
+                sites = all_in_lane[: max(1, int(body.site_limit or 1))]
+                range_from, range_to = 1, len(sites)
+
     if body.include_demo_sites:
         # Worker uses DEMO_BASE_URL internally; UI shows public URLs
         demos = demo_sites(public_base=settings.public_base_url)
@@ -425,7 +450,13 @@ def start_agent2(
     if not sites:
         raise HTTPException(
             status_code=400,
-            detail="No eligible sites in this criteria/range (need free + not Cloudflare). Adjust range or re-run Agent 1.",
+            detail=(
+                "No sites from this Agent 1 file are eligible. "
+                f"Available in file — Blog: {totals.get('blog', 0)}, "
+                f"Listing: {totals.get('listing', 0)}, Website: {totals.get('website', 0)}. "
+                "Re-select the Agent 1 job that matches your CSV "
+                "(Rentry/Telegraph → Blog; Brownbook → Listing)."
+            ),
         )
 
     job_id = uuid.uuid4()
@@ -647,19 +678,28 @@ def download_report(job_id: uuid.UUID, db: Annotated[Session, Depends(get_db)]):
     job = job_service.get_job(db, job_id)
     if not job or job.kind != "backlink_creator":
         raise HTTPException(status_code=404, detail="Agent 2 job not found")
-    reports = (job.result or {}).get("reports") or {}
-    path = Path(reports.get("report_md") or "")
-    if path.is_file():
-        return FileResponse(path, media_type="text/markdown", filename=path.name)
     result = job.result or {}
+    reports = result.get("reports") or {}
+    filename = reports.get("report_filename") or f"agent2-report-{job.id}.md"
+    # Always regenerate so Download .md has latest Live URLs + Name—Status
     content = agent2_report_markdown(
         result.get("sites") or [],
         job_id=str(job.id),
         profile=result.get("profile") or {},
         created_links=result.get("created_links") or None,
+        report_filename=filename,
     )
+    raw_path = (reports.get("report_md") or "").strip()
+    if raw_path:
+        path = Path(raw_path)
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content, encoding="utf-8")
+            return FileResponse(path, media_type="text/markdown", filename=filename)
+        except OSError:
+            pass
     return PlainTextResponse(
         content,
         media_type="text/markdown",
-        headers={"Content-Disposition": f'attachment; filename="agent2-report-{job.id}.md"'},
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )

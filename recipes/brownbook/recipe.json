@@ -1,0 +1,120 @@
+{
+  "id": "brownbook",
+  "name": "Brownbook",
+  "domains": ["brownbook.net", "www.brownbook.net"],
+  "placement_type": "Business Listing",
+  "status": "playbook_wired_awaiting_email_live",
+  "start_url": "https://www.brownbook.net/add-business",
+  "home_url": "https://www.brownbook.net/",
+  "learned_at": "2026-12-14",
+  "apis_observed": {
+    "category_search": "GET https://api.brownbook.net/app/api/v1/naics/autocomplete?q={q}&limit=10",
+    "location_tags": "GET https://api.brownbook.net/app/api/v1/location-tag-autocomplete?address={address}&country_code={cc}&city={city}",
+    "validate_business": "POST https://api.brownbook.net/app/api/v1/business/validate"
+  },
+  "devtools": {
+    "method": "Chrome DevTools Protocol Runtime.evaluate on add-business",
+    "note": "React ids like #_R_* are unstable — use name= / placeholder only.",
+    "backlink_field": "website (+ display_website)"
+  },
+  "notes": "Step 1 + Step 2 form fully mapped live. Step 1 Next → Create Account. reCAPTCHA v2 (sitekey 6LfzIrQZAAAAALusKUu0L9Tk6luGAja7DK_NnQCn) gates Next. Human_gate required for CAPTCHA then Live URL capture.",
+  "placeholders": [
+    "business_name",
+    "category_query",
+    "address",
+    "city",
+    "country",
+    "pin",
+    "phone",
+    "email",
+    "target_url",
+    "account_email",
+    "account_password",
+    "account_name"
+  ],
+  "selectors": {
+    "business_name": {"css": "input[name='name']", "placeholder": "Enter business name"},
+    "category": {"css": "input[placeholder='Select category']", "mui_autocomplete": true},
+    "category_search": {"css": "input[placeholder*='Type to search categories']", "min_chars": 2},
+    "address": {"css": "textarea[name='address']", "placeholder": "Enter business address"},
+    "city": {"css": "input[name='city']", "placeholder": "Enter city"},
+    "country": {"css": "#country-select-input", "role": "combobox", "name": "Select country"},
+    "zip": {"css": "input[name='zip_code']", "placeholder": "Enter zip code"},
+    "phone": {"css": "input[name='phone']", "placeholder": "Enter phone number"},
+    "mobile": {"css": "input[name='mobile']"},
+    "email": {"css": "input[name='email']", "placeholder": "Enter email address"},
+    "website": {"css": "input[name='website']", "placeholder": "Enter website URL"},
+    "display_website": {"css": "input[name='display_website']", "placeholder": "Display website URL"},
+    "blog": {"css": "input[name='blog']"},
+    "next": {"css": "button[type='submit']", "text": "Next"},
+    "register_form": {"css": "#register-form"},
+    "account_email": {"css": "#register-form input[name='email']", "placeholder": "Email*"},
+    "account_password": {"css": "#register-form input[name='password']", "placeholder": "Password*"},
+    "account_password_confirm": {"css": "#register-form input[name='confirmPassword']", "placeholder": "Password (Confirm)*"},
+    "account_name": {"css": "#register-form input[name='name']", "placeholder": "Name*"},
+    "accept_terms": {"css": "input[name='isReadTermsAndConditions']", "type": "checkbox"},
+    "recaptcha": {"iframe": "iframe[src*='recaptcha/api2/anchor']", "human_gate": true},
+    "step2_heading": {"text": "Confirm changes (step 2 of 2)"}
+  },
+  "pilot_fill": {
+    "business_name": "Roshan",
+    "category_query": "cellular",
+    "category_picked": "All Other Telecommunications",
+    "address": "Across Shahr-e-Naw Park, PD10",
+    "city": "Kabul",
+    "country": "Afghanistan",
+    "country_code": "AF",
+    "pin": "1001",
+    "phone": "+93 79 997 1333",
+    "email": "media.relations@roshan.af",
+    "target_url": "https://www.roshan.af/",
+    "account_email": "media.relations@roshan.af",
+    "account_name": "Roshan Media"
+  },
+  "steps": [
+    {"action": "navigate", "url": "https://www.brownbook.net/add-business"},
+    {"action": "fill", "field": "business_name", "css": "input[name='name']", "value": "{business_name}"},
+    {
+      "action": "fill_category_search",
+      "css": "input[placeholder='Select category']",
+      "search_css": "input[placeholder*='Type to search categories']",
+      "search_min_chars": 2,
+      "search_value": "{category_query}",
+      "pick_contains": "Telecommunications",
+      "fallback_queries": ["cellular", "wireless", "telecom", "telephone"]
+    },
+    {"action": "fill", "field": "address", "css": "textarea[name='address']", "value": "{address}"},
+    {"action": "fill", "field": "city", "css": "input[name='city']", "value": "{city}"},
+    {
+      "action": "select_country",
+      "css": "#country-select-input",
+      "open_role": "combobox",
+      "open_name": "Select country",
+      "value": "{country}"
+    },
+    {"action": "fill", "field": "pin", "css": "input[name='zip_code']", "value": "{pin}"},
+    {"action": "fill", "field": "phone", "css": "input[name='phone']", "value": "{phone}"},
+    {"action": "fill", "field": "mobile", "css": "input[name='mobile']", "value": "{phone}"},
+    {"action": "fill", "field": "email", "css": "input[name='email']", "value": "{email}"},
+    {"action": "fill", "field": "website", "css": "input[name='website']", "value": "{target_url}"},
+    {"action": "fill", "field": "display_website", "css": "input[name='display_website']", "value": "{target_url}"},
+    {"action": "click", "css": "button[type='submit']", "text": "Next"},
+    {"action": "wait_for", "text": "CREATE AN ACCOUNT", "timeout_s": 30},
+    {"action": "fill", "field": "account_email", "css": "#register-form input[name='email']", "value": "{account_email}"},
+    {"action": "fill", "field": "account_password", "css": "#register-form input[name='password']", "value": "{account_password}"},
+    {"action": "fill", "field": "account_password_confirm", "css": "#register-form input[name='confirmPassword']", "value": "{account_password}"},
+    {"action": "fill", "field": "account_name", "css": "#register-form input[name='name']", "value": "{account_name}"},
+    {"action": "check", "css": "input[name='isReadTermsAndConditions']"},
+    {
+      "action": "human_gate",
+      "reason": "recaptcha_v2",
+      "instruction": "Solve reCAPTCHA on Brownbook Step 2 (I'm not a robot). When Next enables, click Next. Complete email validation if asked. Leave the public listing page open with Website = target_url visible, then Done."
+    },
+    {
+      "action": "capture_live_url",
+      "require_path_contains": "/business/",
+      "require_path_not": ["/", "/add-business", "/login", "/404"],
+      "require_backlink": "{target_url}"
+    }
+  ]
+}

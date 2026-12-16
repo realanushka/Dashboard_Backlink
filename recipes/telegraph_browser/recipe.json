@@ -1,0 +1,30 @@
+{
+  "id": "telegraph_browser",
+  "name": "Telegraph (browser)",
+  "domains": ["telegra.ph"],
+  "placement_type": "Blog Posting",
+  "status": "live_proven",
+  "start_url": "https://telegra.ph/",
+  "learned_at": "2026-12-15",
+  "method": "playwright_chromium_ui",
+  "note": "Quill editor. Title must be h1[data-placeholder=Title]. PUBLISH creates /Slug-MM-DD. No email account — author field is identity.",
+  "pilot_live_url": "https://telegra.ph/Roshan-Connecting-Afghanistan-12-15",
+  "backlink_field": "body hyperlink <a href>",
+  "placeholders": ["title", "author", "paragraph", "target_url", "anchor"],
+  "selectors": {
+    "title": {"css": "h1[data-placeholder='Title']", "quill": true},
+    "author": {"css": "address[data-placeholder='Your name']"},
+    "body": {"css": "p[data-placeholder='Your story...']"},
+    "editor": {"css": ".ql-editor"},
+    "publish": {"css": "button.publish_button, #_publish_button", "text": "PUBLISH"}
+  },
+  "steps": [
+    {"action": "navigate", "url": "https://telegra.ph/"},
+    {"action": "click_type", "css": "h1[data-placeholder='Title']", "value": "{title}"},
+    {"action": "click_type", "css": "address[data-placeholder='Your name']", "value": "{author}"},
+    {"action": "click_type", "css": "p[data-placeholder='Your story...']", "value": "{paragraph}"},
+    {"action": "insert_link", "href": "{target_url}", "anchor": "{anchor}"},
+    {"action": "click", "css": "button.publish_button", "text": "PUBLISH"},
+    {"action": "capture_live_url", "host": "telegra.ph", "require_backlink": "{target_url}"}
+  ]
+}

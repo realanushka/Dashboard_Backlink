@@ -57,8 +57,9 @@ def maybe_resolve_action(job: dict) -> None:
     if not action_id:
         return
     reason = (action.get("reason") or "").lower()
-    fields = action.get("panel_fields") or {}
-    if reason == "otp" or "otp" in fields:
+    # Only auto-complete real OTP waits. Optional otp field on verification panels
+    # must NOT count as OTP (otherwise Done fires on homepage and fails verify).
+    if reason == "otp":
         values = {"otp": "123456"}
         decision = "done"
         note = "auto OTP"
@@ -112,7 +113,7 @@ def start_agent2(agent1_job_id: str) -> dict:
         "range_from": 1,
         "range_to": 2,
         "all_sites": False,
-        "include_demo_sites": True,
+        "include_demo_sites": False,
     }
     body = json.dumps(payload).encode()
     code, out = http_json(

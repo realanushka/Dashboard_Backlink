@@ -15,13 +15,13 @@ class Settings(BaseSettings):
 
     browser_cdp_url: str = "http://browser:4444"
     selenium_url: str = "http://browser:4444/wd/hub"
-    novnc_public_url: str = "/novnc/"
+    novnc_public_url: str = "/novnc/vnc.html?autoconnect=1&resize=scale&path=novnc/websockify"
     remote_screen_timeout_min: int = 15
     max_browsers: int = 2
     remote_screen_token_ttl_min: int = 60
 
-    # Agent 1 browser = Obscura (not Chrome). Prefer fetch bridge; CDP must be ws://.
-    agent1_browser: str = "obscura"
+    # Agent 1: "chrome" = httpx (no Obscura). "obscura" = Obscura fetch/CDP.
+    agent1_browser: str = "chrome"
     obscura_exe: str = r"D:\Market\Obscura\dist\bin\obscura.exe"
     obscura_cdp_url: str = "ws://host.docker.internal:9222/devtools/browser"
     obscura_fetch_url: str = "http://host.docker.internal:9333"

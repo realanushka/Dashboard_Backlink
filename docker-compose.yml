@@ -34,6 +34,9 @@ services:
     expose:
       - "4444"
       - "7900"
+    # Host port so "Open screen in new tab" can fall back to direct noVNC if nginx WS fails
+    ports:
+      - "7900:7900"
     restart: unless-stopped
 
   api:
@@ -51,7 +54,7 @@ services:
       SELENIUM_URL: http://browser:4444/wd/hub
       PUBLIC_BASE_URL: http://localhost:8000
       DEMO_BASE_URL: http://api:8000
-      NOVNC_PUBLIC_URL: /novnc/
+      NOVNC_PUBLIC_URL: /novnc/vnc.html?autoconnect=1&resize=scale&path=novnc/websockify
     volumes:
       - ./data:/app/data
       - ./backend:/app/backend
@@ -90,9 +93,10 @@ services:
       SELENIUM_URL: http://browser:4444/wd/hub
       PUBLIC_BASE_URL: http://localhost:8000
       DEMO_BASE_URL: http://api:8000
-      NOVNC_PUBLIC_URL: /novnc/
+      NOVNC_PUBLIC_URL: /novnc/vnc.html?autoconnect=1&resize=scale&path=novnc/websockify
       MAX_BROWSERS: "2"
-      AGENT1_BROWSER: obscura
+      AGENT1_BROWSER: chrome
+      # Obscura disabled — use Chrome/httpx for Agent 1; Selenium Chrome for Agent 2
       OBSCURA_FETCH_URL: http://host.docker.internal:9333
       OBSCURA_CDP_URL: ws://host.docker.internal:9222/devtools/browser
     extra_hosts:

@@ -1,0 +1,59 @@
+{
+  "csv": "D:\\Market\\dashboard\\data\\samples\\brownbook-only.csv",
+  "how_to_ui": {
+    "agent1_upload": "data/samples/brownbook-only.csv",
+    "agent2_criteria": "listing",
+    "agent2_range": "1 to 1",
+    "demo": "OFF / unchecked"
+  },
+  "agent1": {
+    "id": "c59f57f2-4f6b-4d25-bb19-4fb2889efe2f",
+    "status": "completed",
+    "message": "Done. Extracted 1, checked 1. Blog 0, Listing 0, Website 0 (free+not-CF)."
+  },
+  "agent2": {
+    "id": "42679661-94a5-4ecc-a4b7-ab2be762e64d",
+    "status": "waiting_for_user",
+    "message": "Action needed: verification",
+    "current_url": "https://www.brownbook.net/add-business",
+    "screen_path": "/remote/FesuIi5ub0YrE16dVgIpqifcdnP8jIgq",
+    "sites": [
+      {
+        "url": "https://www.brownbook.net/",
+        "type": "Business Listing",
+        "draft": null,
+        "error": "",
+        "index": 1,
+        "types": [
+          "Business Listing"
+        ],
+        "bucket": "A",
+        "manual": false,
+        "source": "agent1",
+        "criteria": "Business Listing",
+        "dofollow": "",
+        "live_url": "",
+        "playbook": "ready",
+        "site_name": "brownbook.net",
+        "placements": [
+          {
+            "type": "Business Listing",
+            "error": "",
+            "label": "Listing",
+            "live_url": "",
+            "account_status": "Waiting for user",
+            "backlink_status": "Waiting for user"
+          }
+        ],
+        "bucket_label": "Auto (playbook)",
+        "free_backlink": "Yes",
+        "account_status": "Waiting for user",
+        "backlink_status": "Waiting for user",
+        "automation_ready": true,
+        "cloudflare_status": "protected",
+        "automation_allowed": "Not stated"
+      }
+    ]
+  },
+  "dashboard": "http://localhost:8000"
+}

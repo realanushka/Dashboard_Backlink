@@ -1,0 +1,52 @@
+{
+  "csv": "D:\\Market\\dashboard\\data\\samples\\hashnode-only.csv",
+  "agent1": "5b5e79bc-79e7-4927-8dbd-e9466adf986f",
+  "agent2": "1aafb0ff-8f97-47c5-9264-076f040e5441",
+  "status": "waiting_for_user",
+  "message": "Action needed: verification",
+  "remote_screen": "http://localhost:8000/remote.html?job=1aafb0ff-8f97-47c5-9264-076f040e5441",
+  "created_links": [],
+  "sites": [
+    {
+      "url": "https://hashnode.com/",
+      "type": "Blog Posting",
+      "draft": {
+        "title": "Roshan: A Practical Look at Telecom",
+        "anchor": "Roshan",
+        "approved": true,
+        "body_html": "<p>Roshan is built for people who want clear results without extra noise.\nTeams often look for tools that are simple to adopt and useful from day one.</p>\n\n<p>After trying Roshan in a normal weekly routine, the biggest win was less context-switching\nand a cleaner path from idea to published work. If you want to explore it yourself, start here:\n<a href=\"https://markgrid.ai/\">Roshan</a>.</p>\n\n<p>Useful next steps: define one small goal, connect Roshan to that goal, and measure whether\nit saves time over a single week. Keep the setup light and only add extras when they earn their place.</p>\n\n<p><em>Written for hashnode.com. Link target: https://markgrid.ai/</em></p>\n",
+        "target_url": "https://markgrid.ai/"
+      },
+      "error": "",
+      "index": 1,
+      "types": [
+        "Blog Posting"
+      ],
+      "bucket": "A",
+      "manual": false,
+      "source": "agent1",
+      "criteria": "Blog Posting",
+      "dofollow": "",
+      "live_url": "",
+      "playbook": "ready",
+      "site_name": "hashnode.com",
+      "placements": [
+        {
+          "type": "Blog Posting",
+          "error": "",
+          "label": "Blog article",
+          "live_url": "",
+          "account_status": "Waiting for user",
+          "backlink_status": "Waiting for user"
+        }
+      ],
+      "bucket_label": "Auto (playbook)",
+      "free_backlink": "Yes",
+      "account_status": "Waiting for user",
+      "backlink_status": "Waiting for user",
+      "automation_ready": true,
+      "cloudflare_status": "protected",
+      "automation_allowed": "Not stated"
+    }
+  ]
+}

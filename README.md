@@ -26,17 +26,17 @@ Local Docker dashboard with two agents:
 - You (or a **User Profile**) provide: email, password, product, **Backlink URL**, optional anchor + business fields.
 - Agent 2 picks eligible sites from that Agent 1 result (criteria / range / All).
 - For **each site** (blog and/or listing when types allow):
-  1. Opens the site  
-  2. Tries account create / login with your credentials  
-  3. Writes a **blog article** and/or **listing**  
-  4. Puts your **Backlink URL** inside the content  
-  5. Publishes  
-  6. Saves the **published page URL on that site** only after it verifies the backlink on that page  
+  1. If a **publish playbook** exists (automation recipe) → Agent 2 publishes on the **genuine site** itself and captures Live URL (no Remote Screen)  
+  2. Else opens the site in Selenium, tries generic login/publish  
+  3. Puts your **Backlink URL** inside the content, publishes when possible  
+  4. Saves the **published page URL on that site** only after backlink verify  
+- Built-in playbooks (always preferred first for blog runs): **Telegraph** (`telegra.ph`), **Rentry** (`rentry.co`) — API publish → genuine Live URLs.  
+- Free + not-Cloudflare = eligibility; **playbooks** = how to publish. Sites without a playbook still need Remote Screen / Skip.  
 - Dashboard **Created backlinks** shows site published links only:
   - `Blog article — link:` → published post on that site  
   - `Listing — link:` → published listing on that site  
 - **Live URL is never your Backlink URL.** Homepage / search / login pages are rejected.
-- **Remote Screen** opens when CAPTCHA / OTP / unknown UI needs a human. Leave the browser on the **published post** (content + backlink visible), then **Done** — Agent 2 captures and verifies that URL.
+- **Remote Screen** opens only when there is no playbook (or it failed) and CAPTCHA / unknown UI needs a human. Leave the browser on the **published post**, then **Done**.
 - Local **demo** blog/listing pages are fully automatic (OTP proof).
 
 | Term | Meaning |

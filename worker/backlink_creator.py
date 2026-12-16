@@ -18,9 +18,21 @@ from app.db import SessionLocal
 from app.models import Job, utcnow
 from app.redis_client import wait_for_action
 from app.services import jobs as job_service
-from app.services.agent2_report import agent2_report_markdown
+from app.services.agent2_report import (
+    agent2_report_markdown,
+    append_live_links_md,
+    report_progress,
+)
 from app.services.blog_content import build_blog_draft
+from app.services.browser_helpers.bot_gate import detect_bot_gate, dismiss_banners, dismiss_dialogs, gate_message
+from app.services.browser_helpers.buckets import SiteBucket, classify_site
+from app.services.browser_helpers.dom_intel import find_listing_link, inspect_page
+from app.services.browser_helpers.fields import detect_fields, fill_visible, find_submit
+from app.services.browser_helpers.humanize import delay as human_delay, human_type, looks_like_login, proof_screenshot, scroll_through
+from app.services.browser_helpers.listing_payload import template_payload
+from app.services.browser_helpers.submit_verdict import preflight, verdict_after_submit
 from app.services.crypto_box import decrypt_secret
+from app.services.publish_playbooks import try_playbook_publish
 from app.services.verify_backlink import verify_backlink
 from app.config import get_settings
 
@@ -30,6 +42,9 @@ PLACEMENT_LABELS = {
     "Blog Posting": "Blog article",
     "Business Listing": "Listing",
 }
+
+# Seconds between sites (simple pacing — not Facebook-style weekly caps)
+SITE_PACING_SEC = float(os.environ.get("AGENT2_SITE_PACING_SEC") or "8")
 
 
 def _demo_base() -> str:
@@ -282,13 +297,23 @@ def _wait_flag(db, job: Job, flag: str, *, timeout: int, step: str) -> bool:
     return bool((job.progress or {}).get(flag))
 
 
-def _wait_remote(db, job: Job, driver, *, reason: str, instruction: str, panel_fields: dict) -> dict[str, Any]:
+def _wait_remote(
+    db,
+    job: Job,
+    driver,
+    *,
+    reason: str,
+    instruction: str,
+    panel_fields: dict,
+    site_name: str | None = None,
+) -> dict[str, Any]:
     action = job_service.create_action_needed(
         db,
         job,
         reason=reason,
         instruction=instruction,
         panel_fields=panel_fields,
+        site_name=site_name,
     )
     settings = get_settings()
     timeout_sec = max(60, settings.remote_screen_timeout_min * 60)
@@ -372,11 +397,13 @@ def _run_demo_blog(
         job,
         driver,
         reason="otp",
+        site_name=str(site.get("site_name") or "Local Demo Blog"),
         instruction=(
-            f"Demo blog signup is open for {site['site_name']}. "
-            f"Enter OTP {get_settings().demo_otp_code} in the panel (or on screen), then Done."
+            f"LOCAL DEMO only (not a real site): signup is open for {site['site_name']}. "
+            f"Enter OTP {get_settings().demo_otp_code} in the panel (or on screen), then Done. "
+            f"For genuine Live links, leave demo unchecked and use real sites + CAPTCHA on Remote Screen."
         ),
-        panel_fields={"otp": {"label": "OTP", "type": "text", "required": True}},
+        panel_fields={"otp": {"label": "Demo OTP", "type": "text", "required": True}},
     )
     if remote["decision"] != "done":
         _upsert_placement(
@@ -456,11 +483,12 @@ def _run_demo_listing(
         job,
         driver,
         reason="otp",
+        site_name=str(site.get("site_name") or "Local Demo Listing"),
         instruction=(
-            f"Demo listing signup is open for {site['site_name']}. "
+            f"LOCAL DEMO only (not a real site): listing signup for {site['site_name']}. "
             f"Enter OTP {get_settings().demo_otp_code} in the panel, then Done."
         ),
-        panel_fields={"otp": {"label": "OTP", "type": "text", "required": True}},
+        panel_fields={"otp": {"label": "Demo OTP", "type": "text", "required": True}},
     )
     if remote["decision"] != "done":
         _upsert_placement(
@@ -675,7 +703,7 @@ def _try_click_publish(driver) -> bool:
 
 
 def _looks_like_published_url(url: str, site_url: str, backlink: str) -> bool:
-    """True only for a plausible published post/listing page — not home/search/login."""
+    """True only for a plausible published post/listing page — not home/search/login/form."""
     if not url or not url.startswith("http"):
         return False
     if _live_equals_target(url, backlink):
@@ -688,7 +716,7 @@ def _looks_like_published_url(url: str, site_url: str, backlink: str) -> bool:
         return False
     path = (p.path or "/").lower()
     query = (p.query or "").lower()
-    # Junk / not a content page
+    # Junk / form / auth — never treat as Live
     junk_bits = (
         "/search",
         "/login",
@@ -702,8 +730,24 @@ def _looks_like_published_url(url: str, site_url: str, backlink: str) -> bool:
         "/features",
         "/about",
         "/contact",
+        "/add-business",
+        "/add-listing",
+        "/create-account",
+        "/new-post",
+        "/dashboard",
+        "/my-business",
+        "/settings",
+        "/forgot",
+        "/password",
+        "/404",
     )
     if any(b in path for b in junk_bits):
+        return False
+    # Form endpoints (path segment exact-ish)
+    segs = [s for s in path.split("/") if s]
+    if segs and segs[-1] in {"add", "new", "edit", "create", "submit"}:
+        return False
+    if len(segs) >= 2 and segs[0] in {"new", "edit", "create", "add"}:
         return False
     if "q=" in query or "cx=" in query or "s=" == query[:2] or "search" in query:
         return False
@@ -725,16 +769,68 @@ def _try_agent_publish(
     email: str,
     password: str,
     business: dict | None = None,
+    proof_dir: str | Path | None = None,
 ) -> str:
     """
-    Best-effort Agent 2 automation on a real site:
-    fill login + content, click publish, return browser URL if it looks published.
-    Returns "" when human help is still needed (CAPTCHA / unknown CMS).
+    Best-effort Agent 2 automation on a real site (bucket B):
+    smart field detect + template payload, then submit.
+    Returns published URL guess, or "" when human help is needed.
+    Never clicks a random Publish when zero fields / login wall / bot gate.
     """
     site_url = site.get("url") or ""
     backlink = profile.get("target_url") or ""
     start = _browser_current_url(driver) or site_url
-    _try_fill_login(driver, email, password)
+
+    try:
+        dismiss_banners(driver)
+        dismiss_dialogs(driver)
+        scroll_through(driver)
+    except Exception:  # noqa: BLE001
+        pass
+
+    # Layer 2 — DOM page kind before any fill
+    try:
+        intel = inspect_page(driver)
+        log.info("DOM intel on %s: %s (%s)", site_url, intel.kind, intel.detail)
+        if intel.kind == "published" and _looks_like_published_url(
+            _browser_current_url(driver) or "", site_url, backlink
+        ):
+            return _browser_current_url(driver) or ""
+        if intel.kind == "search":
+            log.info("Search page on %s — skip auto publish", site_url)
+            if proof_dir:
+                proof_screenshot(driver, site.get("site_name") or "search", proof_dir)
+            return ""
+        if intel.needs_human:
+            log.info("DOM gate %s on %s — Remote Screen", intel.kind, site_url)
+            return ""
+    except Exception as exc:  # noqa: BLE001
+        log.info("DOM intel skipped on %s: %s", site_url, exc)
+
+    gate, gate_detail = detect_bot_gate(driver, check_empty=False)
+    if gate != "none":
+        log.info("Bot gate on %s before fill: %s (%s)", site_url, gate, gate_detail)
+        return ""
+
+    body = ""
+    try:
+        body = (driver.find_element(By.TAG_NAME, "body").text or "")
+    except Exception:  # noqa: BLE001
+        pass
+    if looks_like_login(body, start):
+        # Try login once; if still a wall, Remote Screen
+        _try_fill_login(driver, email, password)
+        human_delay(600)
+        try:
+            body2 = (driver.find_element(By.TAG_NAME, "body").text or "")
+        except Exception:  # noqa: BLE001
+            body2 = body
+        if looks_like_login(body2, _browser_current_url(driver) or start):
+            log.info("Login wall on %s — defer to Remote Screen", site_url)
+            return ""
+
+    fields_filled: list[str] = []
+    was_on_form = True
 
     if placement_type == "Blog Posting":
         draft = site.get("draft") or build_blog_draft(
@@ -744,33 +840,123 @@ def _try_agent_publish(
             anchor=profile.get("anchor") or "",
             keywords=profile.get("keywords") or "",
         )
-        _try_fill_blog_fields(driver, draft)
+        if _try_fill_blog_fields(driver, draft):
+            fields_filled.append("blog")
+        else:
+            # Fallback: smart field detect for title/body-ish forms
+            detected = detect_fields(driver)
+            if detected.field_count == 0:
+                log.info("No fillable fields on %s — Remote Screen", site_url)
+                if proof_dir:
+                    proof_screenshot(driver, site.get("site_name") or "unknown", proof_dir)
+                return ""
+            payload = template_payload(
+                site_name=site.get("site_name") or "",
+                product_name=profile.get("product_name") or "",
+                target_url=backlink,
+                email=email,
+                description=(draft.get("title") or "") + "\n\n" + backlink,
+                business=business,
+            )
+            fields_filled = fill_visible(
+                driver,
+                detected,
+                payload.fields,
+                type_fn=lambda el, text: human_type(driver, el, text),
+            )
     else:
-        # Listing: fill common business fields when present
-        biz = business or {}
-        pairs = [
-            (["input[name*='business']", "input[id*='business']", "input[name*='company']"], biz.get("business_name") or profile.get("product_name") or ""),
-            (["input[name*='phone']", "input[id*='phone']", "input[type='tel']"], biz.get("phone") or ""),
-            (["input[name*='city']", "input[id*='city']"], biz.get("city") or ""),
-            (["input[name*='country']", "input[id*='country']"], biz.get("country") or ""),
-            (["input[name*='website']", "input[id*='website']", "input[type='url']"], backlink),
-            (["textarea[name*='desc']", "textarea[id*='desc']", "textarea"], (biz.get("description") or f"{profile.get('product_name')} — {backlink}")),
-        ]
-        for selectors, value in pairs:
-            if not value:
-                continue
-            el = _first_clickable(driver, selectors)
-            if el:
-                _safe_type(el, str(value))
+        detected = detect_fields(driver)
+        if detected.field_count == 0:
+            # Legacy CSS pairs as last resort, then bail if still empty
+            biz = business or {}
+            pairs = [
+                (["input[name*='business']", "input[id*='business']", "input[name*='company']"], biz.get("business_name") or profile.get("product_name") or ""),
+                (["input[name*='phone']", "input[id*='phone']", "input[type='tel']"], biz.get("phone") or ""),
+                (["input[name*='city']", "input[id*='city']"], biz.get("city") or ""),
+                (["input[name*='country']", "input[id*='country']"], biz.get("country") or ""),
+                (["input[name*='website']", "input[id*='website']", "input[type='url']"], backlink),
+                (["textarea[name*='desc']", "textarea[id*='desc']", "textarea"], (biz.get("description") or f"{profile.get('product_name')} — {backlink}")),
+            ]
+            for selectors, value in pairs:
+                if not value:
+                    continue
+                el = _first_clickable(driver, selectors)
+                if el and _safe_type(el, str(value)):
+                    fields_filled.append("legacy")
+            if not fields_filled:
+                log.info("No listing fields on %s — Remote Screen", site_url)
+                if proof_dir:
+                    proof_screenshot(driver, site.get("site_name") or "unknown", proof_dir)
+                return ""
+        else:
+            payload = template_payload(
+                site_name=site.get("site_name") or "",
+                product_name=profile.get("product_name") or "",
+                target_url=backlink,
+                email=email,
+                business=business,
+            )
+            fields_filled = fill_visible(
+                driver,
+                detected,
+                payload.fields,
+                type_fn=lambda el, text: human_type(driver, el, text),
+            )
+            if not fields_filled:
+                log.info("Detected fields but none filled on %s — Remote Screen", site_url)
+                return ""
 
-    clicked = _try_click_publish(driver)
+    gate, gate_detail = detect_bot_gate(driver, check_empty=False)
+    if gate != "none":
+        log.info("Bot gate on %s before submit: %s", site_url, gate_detail)
+        return ""
+
+    btn = find_submit(driver)
+    clicked = False
+    if btn:
+        try:
+            btn.click()
+            clicked = True
+        except Exception:  # noqa: BLE001
+            try:
+                driver.execute_script("arguments[0].click();", btn)
+                clicked = True
+            except Exception:  # noqa: BLE001
+                clicked = _try_click_publish(driver)
+    else:
+        clicked = _try_click_publish(driver)
+
     if clicked:
-        time.sleep(2.5)
+        human_delay(2000)
+
     live = _browser_current_url(driver)
+    try:
+        body_after = (driver.find_element(By.TAG_NAME, "body").text or "")[:3000]
+    except Exception:  # noqa: BLE001
+        body_after = ""
+    was_on_form = live == start or live == site_url
+    verdict = verdict_after_submit(
+        body_after,
+        live or "",
+        was_on_form=was_on_form,
+        fields_filled=len(fields_filled),
+    )
+    log.info("Submit verdict on %s: %s", site_url, verdict.get("note"))
+
+    if proof_dir:
+        proof_screenshot(driver, site.get("site_name") or "submit", proof_dir)
+
+    gate, _ = detect_bot_gate(driver, check_empty=False)
+    if gate != "none":
+        return ""
+
     if _looks_like_published_url(live, start, backlink):
         return live
     if _looks_like_published_url(live, site_url, backlink):
         return live
+    # Form accepted but Live URL not clear yet — Remote Screen to finish
+    if verdict.get("ok"):
+        return ""
     return ""
 
 
@@ -812,9 +998,39 @@ def _run_assisted(
         },
     )
     _persist_sites(db, job, sites)
-    try:
-        driver.get(site_url)
-    except Exception as exc:  # noqa: BLE001
+    # --- Playbook / automation recipe first (genuine site, often API — no Remote Screen) ---
+    draft = site.get("draft") or None
+    if placement_type == "Blog Posting" and not draft:
+        draft = build_blog_draft(
+            site_name=site.get("site_name") or "",
+            product_name=profile.get("product_name") or "",
+            target_url=target,
+            anchor=anchor,
+            keywords=profile.get("keywords") or "",
+        )
+        site["draft"] = draft
+
+    # Bucket C → Skip without opening Chrome
+    bucket = classify_site(site, placement_type=placement_type)
+    site["bucket"] = bucket.value
+    if bucket == SiteBucket.C:
+        _upsert_placement(
+            site,
+            {
+                "type": placement_type,
+                "label": label,
+                "account_status": "Skipped",
+                "backlink_status": "Skipped",
+                "live_url": "",
+                "error": "Bucket C — hard wall / terms disallow automation until a recipe exists",
+                "bucket": "C",
+            },
+        )
+        return
+
+    # Preflight — skip dead hosts before taking a browser slot
+    pf = preflight(site_url)
+    if not pf.get("ok"):
         _upsert_placement(
             site,
             {
@@ -823,43 +1039,128 @@ def _run_assisted(
                 "account_status": "Failed",
                 "backlink_status": "Failed",
                 "live_url": "",
-                "error": f"Could not open site: {exc}",
+                "error": pf.get("note") or "preflight failed",
             },
         )
         return
 
-    # --- Agent tries to publish and capture URL itself ---
-    auto_live = ""
+    human_gate_meta: dict[str, Any] = {}
     try:
-        auto_live = _try_agent_publish(
-            driver,
+        pb = try_playbook_publish(
             site=site,
             profile=profile,
             placement_type=placement_type,
+            draft=draft,
             email=email,
             password=password,
             business=business,
+            driver=driver,
         )
     except Exception as exc:  # noqa: BLE001
-        log.info("Auto publish attempt failed on %s: %s", site_url, exc)
+        log.info("Playbook error on %s: %s", site_url, exc)
+        pb = None
 
-    if auto_live and not _live_equals_target(auto_live, target):
+    if pb and pb.ok and (pb.live_url or "").strip() and not _live_equals_target(pb.live_url, target):
+        log.info("Playbook %s published %s → %s", pb.playbook, site_name, pb.live_url)
         _apply_live_result(
             site,
             placement_type=placement_type,
-            live_url=auto_live,
+            live_url=pb.live_url.strip(),
             target_url=target,
-            account_status="Created",
+            account_status=pb.account_status or "Created",
             site_url=site_url,
         )
-        # Only skip Remote Screen when verify succeeded (Live URL kept)
         after = {
             p.get("type"): p
             for p in (site.get("placements") or [])
         }.get(placement_type) or {}
         if after.get("backlink_status") == "Created" and (after.get("live_url") or "").strip():
+            after["error"] = ""
+            after["playbook"] = pb.playbook
+            _upsert_placement(site, after)
             return
-        # else fall through to Remote Screen for a real publish
+        # verify failed — continue to browser/Remote Screen
+
+    if pb and not pb.ok and isinstance(pb.meta, dict) and pb.meta.get("human_gate"):
+        human_gate_meta = dict(pb.meta)
+        log.info(
+            "Playbook %s needs human_gate (%s) on %s",
+            pb.playbook,
+            human_gate_meta.get("gate_type"),
+            site_name,
+        )
+
+    # Open site in Selenium for generic attempt / human help (skip navigate if playbook already did)
+    if not human_gate_meta:
+        # If a browser playbook already left us on a form page (e.g. /add-business),
+        # do NOT navigate back to the homepage — that breaks Remote Screen.
+        cur = _browser_current_url(driver) or ""
+        already_on_site = bool(cur) and _norm_host(cur) == _norm_host(site_url) and (
+            "/add" in (urlparse(cur).path or "").lower()
+            or "register" in (urlparse(cur).path or "").lower()
+            or "login" in (urlparse(cur).path or "").lower()
+            or "business" in (urlparse(cur).path or "").lower()
+        )
+        if not already_on_site:
+            try:
+                driver.get(site_url)
+            except Exception as exc:  # noqa: BLE001
+                _upsert_placement(
+                    site,
+                    {
+                        "type": placement_type,
+                        "label": label,
+                        "account_status": "Failed",
+                        "backlink_status": "Failed",
+                        "live_url": "",
+                        "error": f"Could not open site: {exc}",
+                    },
+                )
+                return
+        else:
+            log.info("Keeping playbook session on %s (skip homepage reload)", cur)
+
+        # --- Smart form fill (bucket B) — no random Publish on empty forms ---
+        auto_live = ""
+        proof_dir = Path("data") / "jobs" / str(job.id) / "proofs"
+        try:
+            auto_live = _try_agent_publish(
+                driver,
+                site=site,
+                profile=profile,
+                placement_type=placement_type,
+                email=email,
+                password=password,
+                business=business,
+                proof_dir=proof_dir,
+            )
+        except Exception as exc:  # noqa: BLE001
+            log.info("Auto publish attempt failed on %s: %s", site_url, exc)
+
+        if auto_live and not _live_equals_target(auto_live, target):
+            _apply_live_result(
+                site,
+                placement_type=placement_type,
+                live_url=auto_live,
+                target_url=target,
+                account_status="Created",
+                site_url=site_url,
+            )
+            after = {
+                p.get("type"): p
+                for p in (site.get("placements") or [])
+            }.get(placement_type) or {}
+            if after.get("backlink_status") == "Created" and (after.get("live_url") or "").strip():
+                return
+
+        gate, gate_detail = detect_bot_gate(driver, check_empty=False)
+        if gate != "none":
+            human_gate_meta = {
+                "human_gate": True,
+                "gate_type": gate,
+                "gate_detail": gate_detail,
+                "instruction": gate_message(gate, site_name, gate_detail),
+            }
 
     # --- Human help only when needed; Done = capture current browser URL ---
     site["account_status"] = "Waiting for user"
@@ -884,23 +1185,73 @@ def _run_assisted(
             f"Put Backlink URL in the content: {target} (anchor: “{anchor}”)."
         )
 
+    gate_type = str(human_gate_meta.get("gate_type") or "verification")
+    typed_for_msg = gate_type if gate_type in {
+        "captcha", "bot_check", "email_verification", "phone_verification",
+        "social_login", "payment", "blocked",
+    } else "bot_check"
+    gate_instruction = str(
+        human_gate_meta.get("instruction")
+        or gate_message(typed_for_msg, site_name)  # type: ignore[arg-type]
+    )
+
+    # Remote Screen must show the real form — never bare homepage wallpaper.
+    prefer = str(human_gate_meta.get("current_url") or "").strip()
+    host = _norm_host(site_url)
+    if host == "brownbook.net":
+        prefer = prefer if "add-business" in prefer or "/business/" in prefer else (
+            "https://www.brownbook.net/add-business"
+        )
+    if prefer.startswith("http"):
+        try:
+            cur_now = _browser_current_url(driver) or ""
+            if _url_path_key(cur_now) != _url_path_key(prefer) and (
+                not cur_now
+                or _url_path_key(cur_now) in {"/", ""}
+                or "add-business" in prefer
+            ):
+                log.info("Remote Screen: navigating Chrome to %s", prefer)
+                driver.get(prefer)
+                human_delay(1200)
+        except Exception as exc:  # noqa: BLE001
+            log.info("Remote Screen navigate failed: %s", exc)
+    # Persist what the human will see
+    try:
+        prog = dict(job.progress or {})
+        prog["current_url"] = _browser_current_url(driver) or prefer or site_url
+        job.progress = prog
+        from sqlalchemy.orm.attributes import flag_modified
+
+        flag_modified(job, "progress")
+        db.commit()
+    except Exception:  # noqa: BLE001
+        pass
+
     remote = _wait_remote(
         db,
         job,
         driver,
-        reason="verification",
+        reason=gate_type if gate_type in {
+            "captcha", "bot_check", "email_verification", "phone_verification",
+            "social_login", "payment", "blocked", "verification",
+        } else "verification",
+        site_name=site_name,
         instruction=(
-            f"Finish publishing the {label.lower()} on {site_name} while logged into YOUR account. "
+            f"{gate_instruction} "
+            f"GENUINE SITE is open in Remote Screen: {site_name} "
+            f"({_browser_current_url(driver) or prefer or site_url}). "
+            f"This is NOT the local demo. "
+            f"Solve CAPTCHA / OTP / login on THIS real site if asked. "
+            f"Publish the {label.lower()} with YOUR account."
             f"{draft_hint} "
-            f"Open the published post page itself (must show your content + Backlink {target}). "
-            f"Do NOT leave homepage/search/login open. Then click Done — "
-            f"Agent 2 saves that published-page URL only after it verifies the backlink. "
-            "Skip = skip this placement. Never bypass CAPTCHA — solve it on screen."
+            f"When the published post page is open (your content + Backlink {target} visible), "
+            f"click Done — Agent 2 saves that real-site URL after verify. "
+            "Do NOT stay on homepage/search. Skip = skip this site. "
+            "Tip: playbook-ready sites (Bucket A) run first — Telegraph/Rentry/Brownbook."
         ),
-        # Optional OTP only — published URL is taken from the browser, not typed by the user
         panel_fields={
             "otp": {
-                "label": "OTP (only if the site asks for one)",
+                "label": f"OTP from {site_name} (only if that site asks)",
                 "type": "text",
                 "required": False,
                 "placeholder": "Leave empty if none",
@@ -935,6 +1286,17 @@ def _run_assisted(
             time.sleep(1.5)
 
     live = _browser_current_url(driver)
+    # Brownbook / listing: pick /business/{id}/… link if Done landed on dashboard
+    if (not live or not _looks_like_published_url(live, site_url, target)) and placement_type == "Business Listing":
+        found = find_listing_link(driver, host_hint=_norm_host(site_url))
+        if found and _looks_like_published_url(found, site_url, target):
+            live = found
+            try:
+                driver.get(live)
+                human_delay(800)
+            except Exception:  # noqa: BLE001
+                pass
+
     if not live or _live_equals_target(live, target) or not _looks_like_published_url(live, site_url, target):
         # One more publish click after human help, then re-read URL
         _try_agent_publish(
@@ -947,6 +1309,10 @@ def _run_assisted(
             business=business,
         )
         live = _browser_current_url(driver)
+        if placement_type == "Business Listing":
+            found = find_listing_link(driver, host_hint=_norm_host(site_url))
+            if found and _looks_like_published_url(found, site_url, target):
+                live = found
 
     if not live or _live_equals_target(live, target) or not _looks_like_published_url(live, site_url, target):
         _upsert_placement(
@@ -959,7 +1325,8 @@ def _run_assisted(
                 "live_url": "",
                 "error": (
                     f"Could not capture a published {label.lower()} page URL. "
-                    f"Open the actual post (logged-in, content + backlink visible), then Done."
+                    f"Open the actual post/listing (content + backlink visible), "
+                    f"not /add-business or home, then Done."
                 ),
             },
         )
@@ -1263,22 +1630,40 @@ def run_backlink_creator(job: Job, make_driver) -> None:
                 sites=sites,
             )
             _persist_sites(db, job, sites)
+            if index < len(sites) and SITE_PACING_SEC > 0:
+                time.sleep(SITE_PACING_SEC)
 
         # Report
         result = dict(job.result or {})
         sites = list(result.get("sites") or [])
         out_dir = Path(__file__).resolve().parents[1] / "data" / "jobs" / str(job.id)
         out_dir.mkdir(parents=True, exist_ok=True)
-        report_path = out_dir / "agent2-report.md"
+        report_name = f"agent2-report-{job.id}.md"
+        report_path = out_dir / report_name
         created_links = _collect_created_links(sites, profile)
+        progress_summary = report_progress(
+            sites, created_links, report_filename=report_name
+        )
         report_path.write_text(
             agent2_report_markdown(
-                sites, job_id=str(job.id), profile=profile, created_links=created_links
+                sites,
+                job_id=str(job.id),
+                profile=profile,
+                created_links=created_links,
+                report_filename=report_name,
             ),
             encoding="utf-8",
         )
+        live_links_path = append_live_links_md(
+            created_links, job_id=str(job.id), profile=profile
+        )
         result["created_links"] = created_links
-        result["reports"] = {"report_md": str(report_path)}
+        result["report_summary"] = progress_summary
+        result["reports"] = {
+            "report_md": str(report_path),
+            "report_filename": report_name,
+            "live_links_md": str(live_links_path),
+        }
         result["report_ready"] = True
         if "password" in (result.get("profile") or {}):
             result["profile"] = {k: v for k, v in result["profile"].items() if k != "password"}

@@ -1,22 +1,33 @@
 {
   "agent1": {
-    "id": "1fee9d38-6296-4134-99bc-d1b0f66b9f60",
+    "id": "ef3d4125-1ee9-46ca-8798-7537cc205453",
     "status": "completed",
-    "message": "Done. Extracted 3, checked 3. Blog 1, Listing 0, Website 0 (free+not-CF)."
+    "message": "Done. Extracted 3, checked 3. Blog 2, Listing 0, Website 1 (free+not-CF)."
   },
   "agent2": {
-    "id": "d128cacf-3733-41ff-9123-49ef4ef68c48",
-    "status": "completed",
-    "message": "Done. Verified backlinks: 1",
+    "id": "96b9d22d-8d05-410b-be76-aecc4c2b03d1",
+    "status": "skipped",
+    "message": "Skipped by user",
     "open_action": null,
-    "created_links": [
+    "created_links": null,
+    "sites": [
       {
-        "type": "Blog Posting",
-        "label": "Blog article",
-        "anchor": "MarkGrid",
-        "live_url": "http://localhost:8000/demo/agent2/live/8e30a095dc33",
-        "site_name": "Local Demo Blog",
-        "target_url": "https://www.roshan.af/"
+        "site_name": "Brownbook",
+        "url": "https://www.brownbook.net/",
+        "bucket": "A",
+        "live_url": "",
+        "backlink_status": "Waiting for user",
+        "error": "",
+        "placements": [
+          {
+            "type": "Business Listing",
+            "error": "",
+            "label": "Listing",
+            "live_url": "",
+            "account_status": "Waiting for user",
+            "backlink_status": "Waiting for user"
+          }
+        ]
       }
     ]
   }

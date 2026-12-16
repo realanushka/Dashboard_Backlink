@@ -1,0 +1,20 @@
+{
+  "csv": "D:\\Market\\dashboard\\data\\samples\\medium-only.csv",
+  "analyse": {
+    "agent1_blog_count": 0,
+    "agent1_cf": "protected",
+    "agent2_eligible": true,
+    "reason": "playbook medium registered — CF allowed when playbook exists for same file URL",
+    "bucket": "A",
+    "api_only": false,
+    "needs": "user Medium login on Remote Screen / noVNC"
+  },
+  "agent1": "9741965d-c6d2-4e67-ac62-fc10e99e9472",
+  "agent2": "184ef8cf-c30f-4aca-a8ed-0a29b8eb1fc1",
+  "status": "waiting_for_user",
+  "chrome_url": "https://medium.com/m/signin",
+  "remote_screen": "http://localhost:8000/remote/aWpzR7G5bgGWEXe5y3RWonN2OGvaYBsl",
+  "direct_novnc": "http://localhost:7900/vnc.html?autoconnect=1&resize=scale",
+  "created_links": [],
+  "instruction": "Log in with YOUR Medium account → new-story → Publish with Backlink https://markgrid.ai/ → leave public /@… or /p/… URL open → Done"
+}

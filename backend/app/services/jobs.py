@@ -229,6 +229,7 @@ def create_action_needed(
     reason: str,
     instruction: str,
     panel_fields: dict,
+    site_name: str | None = None,
     settings: Settings | None = None,
 ) -> ActionNeeded:
     settings = settings or get_settings()
@@ -238,7 +239,7 @@ def create_action_needed(
         status="open",
         reason=reason,
         instruction=instruction,
-        site_name=job.site_name,
+        site_name=(site_name or job.site_name or "")[:240],
         panel_fields=panel_fields,
         submitted_values={},
         screen_token=secrets.token_urlsafe(24),

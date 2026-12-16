@@ -1,106 +1,113 @@
-﻿# How to run the Backlink Dashboard
+﻿# How to run Agent 1 & Agent 2
 
-Use this file every time you start the project on your PC.  
-**Agent 1** uses **Obscura** (not Chrome). **Agent 2** demo OTP uses Selenium Chrome inside Docker.
+Use this every time you start on your PC.
+
+**Current stack (2026-12-15):**
+
+| Agent | Browser | Notes |
+|---|---|---|
+| **Agent 1** (Site Finder) | **Chrome path** (`AGENT1_BROWSER=chrome` → httpx) | Obscura **off** by default |
+| **Agent 2** (Backlink Creator) | **Docker Selenium Chrome** + **Remote Screen** (noVNC) | Recipes / playbooks · **no publish API keys** |
+
+Working reference: `plan1.md` · `agent2.md` · `prb.md`
 
 ---
 
 ## Before you start
 
-1. Install **Docker Desktop** and start it (whale icon running).
-2. Have Python available for the Obscura bridge (`python` in PATH).
-3. Obscura binary should exist at:
-   `D:\Market\Obscura\dist\bin\obscura.exe`
-4. First time only — create `.env`:
+1. Install **Docker Desktop** and start it (wait until it is fully ready).
+2. First time only — create `.env`:
 
 ```powershell
 cd D:\Market\dashboard
 copy .env.example .env
 ```
 
-You can leave defaults for local use. Useful knobs:
+3. In `.env` keep (or set):
 
-| Variable | Meaning |
+| Variable | Recommended |
 |---|---|
-| `SITE_LIMIT` | Max URLs Agent 1 researches (e.g. `20`) |
-| `RESEARCH_CONCURRENCY` | Parallel Obscura fetches (e.g. `4`) |
+| `AGENT1_BROWSER` | `chrome` |
+| `SITE_LIMIT` | `20` (lower = faster Agent 1) |
+| `RESEARCH_CONCURRENCY` | `4` |
+| `NOVNC_PUBLIC_URL` | `/novnc/vnc.html?autoconnect=1&resize=scale&path=novnc/websockify` |
+| `SELENIUM_URL` | `http://browser:4444/wd/hub` |
+
+Obscura is **optional** (only if you switch `AGENT1_BROWSER=obscura`). Normal runs do **not** need it.
 
 ---
 
-## Step 1 — Start Obscura (keep these windows open)
-
-### Terminal A — fetch bridge (port 9333)
-
-```powershell
-cd D:\Market\dashboard
-python .\scripts\obscura_fetch_bridge.py
-```
-
-Leave this running. You should see it listening on `http://127.0.0.1:9333`.
-
-### Terminal B — Obscura CDP (port 9222)
-
-```powershell
-D:\Market\Obscura\dist\bin\obscura.exe serve --port 9222 --storage-dir D:\Market\dashboard\data\obscura-profile
-```
-
-Leave this running.
-
-**Optional shortcut (starts both):**
-
-```powershell
-cd D:\Market\dashboard
-powershell -ExecutionPolicy Bypass -File .\scripts\start-obscura.ps1
-```
-
----
-
-## Step 2 — Start Docker services
-
-### Terminal C
+## Step 1 — Start Docker
 
 ```powershell
 cd D:\Market\dashboard
 docker compose up -d
-docker compose up -d --force-recreate --no-deps proxy api worker
 docker compose ps
 start http://localhost:8000
 ```
 
-Wait until `api` is **healthy** and `proxy` is **Up**.
+Wait until:
+
+- `api` = **healthy**
+- `proxy`, `worker`, `browser`, `db`, `redis` = **Up**
+- Browser opens **http://localhost:8000** → hard refresh **Ctrl+F5**
+
+### If Docker was already running but code changed
+
+```powershell
+cd D:\Market\dashboard
+docker compose up -d --force-recreate --no-deps api worker
+```
 
 ---
 
-## Step 3 — Quick health checks
+## Step 2 — Health check
 
 ```powershell
-curl.exe -s http://127.0.0.1:9333/health
 curl.exe -s -o NUL -w "home:%{http_code}\n" http://localhost:8000/
-D:\Market\Obscura\dist\bin\obscura.exe --version
+curl.exe -s -o NUL -w "novnc:%{http_code}\n" http://localhost:8000/novnc/vnc.html
 docker compose -f D:\Market\dashboard\docker-compose.yml ps
 ```
 
-Expect:
-
-- Bridge JSON with `"ok": true`
-- `home:200`
-- Containers: `api`, `worker`, `db`, `redis`, `proxy`, `browser` up
+Expect `home:200`, `novnc:200`, all six containers up.
 
 ---
 
-## Step 4 — Run Agent 1 (Site Finder)
+## Step 3 — Run Agent 1 (Site Finder)
 
-1. Open **http://localhost:8000**
-2. Hard refresh: **Ctrl + F5** (close any old “Log in” tabs)
-3. Stay on **Agent 1: Site Finder**
-4. Upload one or more `.md` / `.csv` / `.xlsx`  
-   Samples: `D:\Market\dashboard\data\samples\agent1-sample.csv`
-5. Click **Start research** (upload once — do not spam Start)
-6. Wait until status is **completed** (History at the bottom)
-7. Use **View results** to load tables
-8. Download `.md` reports (Full details / Blog / Listing / Website)
+1. Open **http://localhost:8000** → **Agent 1: Site Finder**
+2. Upload `.md` / `.csv` / `.xlsx`  
+   - **Brownbook only (1 URL):** `D:\Market\dashboard\data\samples\brownbook-only.csv`  
+   - **Medium only (blog + your login):** `D:\Market\dashboard\data\samples\medium-only.csv`  
+   - Mixed sample: `D:\Market\dashboard\data\samples\agent1-sample.csv`
+3. Click **Start research** once
+4. Wait until History shows **completed**
+5. **View results** / download `.md` reports (Blog / Listing / Free / not-CF)
 
-URLs appear **exactly as in your file** (including non-English path slugs).
+### Brownbook-only CSV (already created)
+
+File: `data/samples/brownbook-only.csv`
+
+```text
+site_name,url,notes
+Brownbook,https://www.brownbook.net/,Business listing — Agent 2 pilot (1 site)
+```
+
+**Important:** Agent 2 uses **only URLs from that Agent 1 job/file**. It does **not** inject Rentry/Telegraph.  
+After upload → Agent 2 → criteria **Business Listing** → range **1–1** → you should see only Brownbook in the preview table.
+
+### Medium-only CSV (blog + your Medium account)
+
+File: `data/samples/medium-only.csv`
+
+```text
+site_name,url,notes
+Medium,https://medium.com/,Blog Posting — needs your Medium account login (Remote Screen)
+```
+
+Script: `python data/_run_medium_csv.py`  
+Agent 2 criteria **Blog Posting** → range **1–1** → Remote Screen → **your** Medium login → Publish with Backlink → public story URL → **Done**.  
+If iframe is black: open **http://localhost:7900/vnc.html?autoconnect=1** (same Chrome).
 
 ### Agent 1 logs (optional)
 
@@ -111,25 +118,72 @@ docker compose logs -f worker
 
 ---
 
-## Step 5 — Run Agent 2 (Backlink Creator)
+## Step 4 — Run Agent 2 (Backlink Creator)
 
 Do this **after** at least one Agent 1 job is **completed**.
 
-1. Open sidebar → **Agent 2: Backlink Creator**
-2. Click **Refresh** on “Choose Agent 1 results”
-3. Select a completed Agent 1 job
-4. Fill:
-   - Site account email + password (new password for site signups)
-   - Product / service name, target URL, anchor text
-   - Business basics if asked (name, area, city, state, country)
-5. Keep **Include local demo Blog + Listing** checked for the OTP demo
-6. Set **Site limit** (e.g. `2` for a quick demo)
-7. Click **Start Agent 2**
-8. When the UI asks:
-   - Confirm business details
-   - Approve blog drafts
-9. If **Action Needed** / OTP appears → open **Remote Screen**, enter the demo OTP, click **Done**
-10. Wait for the job to finish → download the Agent 2 `.md` report
+### UI path (recommended)
+
+1. Sidebar → **Agent 2: Backlink Creator**
+2. **Refresh** → pick a completed Agent 1 job
+3. Fill profile (or pick a saved **User Profile**):
+   - Email + password (used for site signup)
+   - Product name, **Backlink URL** (e.g. `https://www.roshan.af/`), anchor
+   - Business: name, address, city, country, phone, category
+4. **Important for genuine Live:**
+   - **Uncheck** “Include local demo …” (demo = localhost Live — not real)
+5. Criteria:
+   - **listing** + range **1–1** → Brownbook playbook first (account + listing)
+   - **blog** + range **1–1** → Telegraph/Rentry playbook (fast genuine Live, no CAPTCHA)
+6. Click **Start Agent 2**
+7. Confirm business / approve drafts if asked
+8. If **Action Needed** → open **Remote Screen** (left = real Chrome):
+   - Solve CAPTCHA / OTP / email if asked
+   - Leave browser on the **published** page (`/business/…` or post URL) — not home/search
+   - Click **Done** (Skip = skip site; Cancel = stop job)
+9. When job **completed** → Download Agent 2 `.md` + check `data/live-links.md`
+
+### What “success” means
+
+| Term | Meaning |
+|---|---|
+| **Backlink URL** | Your site inside the post/listing |
+| **Live URL** | Published page on the **third-party** site (verified `<a href>`) |
+| Local report / `live-links.md` | Memory only — not the public page |
+
+### Pilot: Brownbook (1 site, account create)
+
+1. Criteria = **listing**, range **1–1**, demo **off**
+2. Agent opens `https://www.brownbook.net/add-business` in Selenium Chrome
+3. Playbook fills Step 1+2 → Remote Screen for **reCAPTCHA + email verify**
+4. You open verify link → open public `/business/{id}/{slug}` → **Done**
+5. Agent verifies backlink → saves Live URL
+
+### Fast genuine Live (no CAPTCHA)
+
+1. Criteria = **blog**, range **1–1**, demo **off**
+2. Telegraph or Rentry playbook can publish + verify automatically
+3. Example shape: `https://rentry.co/…` with link to your Backlink URL
+
+---
+
+## Optional — scripted smoke run
+
+After Docker is up:
+
+```powershell
+cd D:\Market\dashboard
+python data\_run_brownbook_pilot.py
+```
+
+Or (Telegraph/Rentry Live proof + Brownbook Remote Screen):
+
+```powershell
+cd D:\Market\dashboard
+python data\_fix_and_run_1site.py
+```
+
+These use the API at `http://localhost:8000` and your saved User Profile password.
 
 ---
 
@@ -142,7 +196,7 @@ cd D:\Market\dashboard
 docker compose up -d --force-recreate --no-deps api worker
 ```
 
-### Restart proxy + API (502 Bad Gateway)
+### 502 Bad Gateway
 
 ```powershell
 cd D:\Market\dashboard
@@ -150,31 +204,13 @@ docker compose up -d --force-recreate --no-deps proxy api
 start http://localhost:8000
 ```
 
-Then **Ctrl + F5** in the browser.
+Then **Ctrl+F5**.
 
-### Stop everything (Docker)
+### Stop Docker stack
 
 ```powershell
 cd D:\Market\dashboard
 docker compose down
-```
-
-Also close Terminal A and B (Obscura bridge + serve) when you are done.
-
----
-
-## Speed (Agent 1 queue feels slow)
-
-In `.env`:
-
-- `SITE_LIMIT=20` — fewer sites = faster
-- `RESEARCH_CONCURRENCY=4` — more parallel fetches (1–8)
-
-Then:
-
-```powershell
-cd D:\Market\dashboard
-docker compose up -d --force-recreate --no-deps api worker
 ```
 
 ---
@@ -183,61 +219,51 @@ docker compose up -d --force-recreate --no-deps api worker
 
 | Problem | Fix |
 |---|---|
-| Docker API / pipe error | Start **Docker Desktop**, wait until it is ready, then run Step 2 again |
-| Bridge fail / Agent 1 cannot fetch | Restart Terminal A (`obscura_fetch_bridge.py`) |
-| `Connection: upgrade` error | Use Terminal B `obscura.exe serve` with **ws://** CDP; do not point CDP at plain `http://` |
-| 502 Bad Gateway | Recreate `proxy` + `api` (see above), then Ctrl+F5 |
-| Jobs stay queued | Only one worker — wait, or cancel duplicate uploads; check `docker compose logs worker` |
-| Agent 2 has no sources | Finish an Agent 1 job first, then Refresh on Agent 2 |
-| Remote Screen blank | Ensure `browser` container is Up; open the Action Needed link again |
+| Docker pipe / API error | Start **Docker Desktop**, wait, then `docker compose up -d` |
+| 502 Bad Gateway | Recreate `proxy` + `api`, Ctrl+F5 |
+| Jobs stay queued | One worker — wait or cancel duplicates; `docker compose logs worker` |
+| Agent 2 no sources | Finish Agent 1 first, then Refresh |
+| Remote Screen black / broken icons | Recreate proxy: `docker compose up -d --force-recreate --no-deps proxy`. Use **Open screen in new tab**, or direct `http://localhost:7900/vnc.html?autoconnect=1`. Confirm CSS is `text/css` at `/novnc/app/styles/base.css` (not HTML). |
+| Remote shows homepage only | Job should open form URL (Brownbook = `/add-business`). Restart worker if old job stuck; start a new Agent 2 listing 1–1 |
+| Live empty | Publish not finished, Done on home/search, Skip/Cancel, or verify failed — not a “save path” bug |
+| Demo Live = localhost | Uncheck demo for genuine third-party Live |
+| CAPTCHA / email stall | Complete on Remote Screen; Agent does **not** solve CAPTCHA or read IMAP |
 
 ---
 
 ## Order checklist (short)
 
 1. Docker Desktop on  
-2. Terminal A — bridge `:9333`  
-3. Terminal B — Obscura serve `:9222`  
-4. Terminal C — `docker compose up -d` (+ recreate proxy/api/worker)  
-5. Browser — `http://localhost:8000` + Ctrl+F5  
-6. Agent 1 — upload → Start research → completed → downloads  
-7. Agent 2 — pick Agent 1 job → Start → approve → OTP if needed → report  
+2. `cd D:\Market\dashboard` → `docker compose up -d`  
+3. http://localhost:8000 + **Ctrl+F5**  
+4. **Agent 1** → upload → Start → completed  
+5. **Agent 2** → pick Agent 1 → demo **off** → listing **1–1** (Brownbook) or blog **1–1** (Rentry/Telegraph) → Start  
+6. Remote Screen if Action Needed → published page → **Done**  
+7. Download report / open `data/live-links.md`  
 
 ---
 
-## Summary — Agent 1 only (copy-paste)
+## Copy-paste (minimum)
 
-**Before:** start Docker Desktop.
-
-### Terminal 1 (keep open)
 ```powershell
-cd D:\Market\dashboard
-python .\scripts\obscura_fetch_bridge.py
-```
-
-### Terminal 2 (keep open)
-```powershell
-D:\Market\Obscura\dist\bin\obscura.exe serve --port 9222 --storage-dir D:\Market\dashboard\data\obscura-profile
-```
-
-### Terminal 3
-```powershell
+# 1) Docker Desktop must already be running
 cd D:\Market\dashboard
 docker compose up -d
-docker compose up -d --force-recreate --no-deps proxy api worker
+docker compose ps
 start http://localhost:8000
 ```
 
-### Browser
-1. Open **http://localhost:8000**
-2. **Ctrl + F5**
-3. **Agent 1** → upload `.md` / `.csv` / `.xlsx` → **Start research**
-4. Wait for **completed** → History → **View results** / download `.md`
+Then in the browser: **Ctrl+F5** → Agent 1 → Agent 2 (demo off).
 
-### If 502
+---
+
+## Optional: Obscura for Agent 1 (not default)
+
+Only if you set `AGENT1_BROWSER=obscura` in `.env`:
+
 ```powershell
 cd D:\Market\dashboard
-docker compose up -d --force-recreate --no-deps proxy api
-start http://localhost:8000
+powershell -ExecutionPolicy Bypass -File .\scripts\start-obscura.ps1
 ```
-Then **Ctrl + F5**.
+
+Then recreate worker so it picks up env. Prefer **chrome** for normal runs.

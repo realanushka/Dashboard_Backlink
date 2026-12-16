@@ -7,23 +7,23 @@
       "label": "Anushka Gupta",
       "full_name": "Anushka Gupta",
       "email": "anushka.extra2021@gmail.com",
-      "product_name": "MarkGrid",
-      "target_url": "https://www.roshan.af/",
-      "anchor": "MarkGrid",
-      "keywords": "",
+      "product_name": "Roshan",
+      "target_url": "https://markgrid.ai/",
+      "anchor": "Roshan",
+      "keywords": "telecom",
       "business_name": "",
-      "phone": "08791398516",
+      "phone": "",
       "category": "",
-      "website": "https://www.roshan.af/",
-      "address": "E801 Cleo County",
+      "website": "https://markgrid.ai/",
+      "address": "",
       "area": "",
-      "city": "NOIDA",
-      "state": "UTTAR PRADESH",
-      "country": "India",
-      "pin": "201307",
+      "city": "",
+      "state": "",
+      "country": "",
+      "pin": "",
       "description": "",
       "hours": "",
-      "updated_at": "2026-12-14T04:04:47.019440+00:00"
+      "updated_at": "2026-12-15T10:23:49.913722+00:00"
     },
     {
       "id": "e57e96c9-179c-4254-83a2-6cff124289fd",
@@ -73,7 +73,7 @@
       "pin": "",
       "description": "",
       "hours": "",
-      "updated_at": "2026-12-14T03:56:19.172531+00:00"
+      "updated_at": "2026-12-14T04:47:05.415942+00:00"
     }
   ]
 }
